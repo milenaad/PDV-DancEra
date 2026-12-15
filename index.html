@@ -195,7 +195,10 @@ details.more[open] > summary { border-bottom: 1px solid var(--line); margin-bott
 .totbox .grand { font-size: 22px; }
 .payhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
 .payhead strong { font-family: var(--display); font-size: 24px; }
-.payrow { display: flex; gap: 8px; align-items: center; }
+.payrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.payrow .btn { min-width: 54px; }
+.credgrid { display: grid; gap: 8px; flex: 1; }
+.credgrid .btn { min-width: 0; min-height: 50px; }
 .payrow .btn { flex: 1; min-height: 50px; }
 .paylab { font-size: 14px; font-weight: 600; min-width: 62px; }
 .spsum { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #fff; }
@@ -251,9 +254,13 @@ details.evgrp details.evgrp { margin-left: 10px; }
 'use strict';
 const KEY = 'pdv:v1', CKEY = 'pdv:cart';
 const PAY = { dinheiro: 'Dinheiro', pix: 'Pix', credito: 'Crédito', debito: 'Débito', outro: 'Outro' };
-const FEEKEYS = [['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['debito', 'Débito'], ['c1', 'Crédito 1x (à vista)'], ['c2', 'Crédito 2x'], ['c3', 'Crédito 3x'], ['outro', 'Outro']];
+/* parcelas no crédito: 3x é o padrão; em Mais > Taxas dá para liberar até 12x (cada parcela tem a sua taxa) */
+const maxInst = () => Math.min(12, Math.max(3, (D.store.maxInst | 0) || 3));
+const instOk = n => (n >= 1 && n <= 12 ? n : 1);
+const feeKeys = () => { const k = [['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['debito', 'Débito']]; for (let n = 1; n <= maxInst(); n++) k.push(['c' + n, n === 1 ? 'Crédito 1x (à vista)' : 'Crédito ' + n + 'x']); k.push(['outro', 'Outro']); return k; };
 const DEFCATS = ['Moletons', 'Camisetas', 'Camiseta infantil', 'Moletom infantil', 'Acessórios', 'Bolsas', 'Papelaria'];
-const feeKey = (pay, inst) => pay === 'credito' ? 'c' + (inst >= 1 && inst <= 3 ? inst : 1) : pay;
+const feeKey = (pay, inst) => pay === 'credito' ? 'c' + instOk(inst) : pay;
+const credBtns = () => { const n = maxInst(), cols = n <= 4 ? n : n <= 6 ? 3 : 4; return '<div class="credgrid" style="grid-template-columns:repeat(' + cols + ',1fr)">' + Array.from({ length: n }, (_, i) => '<button class="btn" data-act="payfin" data-v="credito" data-n="' + (i + 1) + '">' + (i + 1) + 'x</button>').join('') + '</div>'; };
 const feeBp = (pay, inst) => Math.max(0, +(D.store.fees || {})[feeKey(pay, inst)] || 0);
 const fmtPct = bp => (bp / 100).toFixed(2).replace('.', ',');
 function parsePct(s) { s = String(s == null ? '' : s).replace(/[^\d.,]/g, '').replace(',', '.'); const n = parseFloat(s); return isFinite(n) && n > 0 ? Math.min(10000, Math.round(n * 100)) : 0; }
@@ -382,7 +389,7 @@ function load() {
 function save() { saveLocal(); cloudPush(); }
 function saveLocal() {
   idx = null;
-  if (D.moves.length > 3000) D.moves = D.moves.slice(-3000);
+  if (D.moves.length > 10000) D.moves = D.moves.slice(-10000);
   try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { if (!warned) { warned = true; toast('Não foi possível salvar: armazenamento cheio. Faça um backup em Mais.'); } }
 }
 function saveCart() { try { localStorage.setItem(CKEY, JSON.stringify(S.cart)); } catch (e) {} }
@@ -519,7 +526,7 @@ function finishSale(o) {
   const recv = c.pay === 'dinheiro' ? parseMoney(c.recv) : 0;
   if (c.pay === 'dinheiro' && recv > 0 && recv < t.total) { toast('O valor recebido é menor que o total.'); return; }
   D.seq++;
-  const sale = { id: uid(), n: D.seq, ts: Date.now(), items: [], sub: t.sub, disc: t.disc, total: t.total, pay: c.pay, inst: c.pay === 'credito' ? (c.inst >= 1 && c.inst <= 3 ? c.inst : 1) : 0, feeBp: 0, fee: 0, recv, change: recv > 0 ? recv - t.total : 0, cust: (c.cust || '').trim(), note: (c.note || '').trim(), status: 'ok' };
+  const sale = { id: uid(), n: D.seq, ts: Date.now(), items: [], sub: t.sub, disc: t.disc, total: t.total, pay: c.pay, inst: c.pay === 'credito' ? instOk(c.inst) : 0, feeBp: 0, fee: 0, recv, change: recv > 0 ? recv - t.total : 0, cust: (c.cust || '').trim(), note: (c.note || '').trim(), status: 'ok' };
   const ce = curEv(); if (ce) sale.ev = { id: ce.id, name: ce.name, ed: ce.ed || '' };
   sale.feeBp = feeBp(sale.pay, sale.inst); sale.fee = Math.round(sale.total * sale.feeBp / 10000);
   L.forEach(({ l, p, v }) => {
@@ -527,7 +534,7 @@ function finishSale(o) {
     moveStock(v, -l.qty, 'venda', '', sale.id);
   });
   D.sales.push(sale); save(); newSaleReset();
-  const info = brl(sale.total) + ' · ' + payLabel(sale) + (sale.change > 0 ? ' · troco ' + brl(sale.change) : '');
+  const info = brl(sale.total) + ' · ' + payLabel(sale) + (sale.change > 0 ? ' · troco ' + brl(sale.change) : '') + (sale.pay === 'credito' && !sale.feeBp ? ' · ATENÇÃO: taxa deste crédito não configurada' : '');
   if (o.stay) { sc.undo = []; sc.last = ''; beep(true); setMsg('✓ Venda nº ' + sale.n + ' registrada<small>' + esc(info) + '</small>'); return; }
   closeSheet(); render(); toast('Venda nº ' + sale.n + ' registrada · ' + info);
 }
@@ -1411,7 +1418,7 @@ function lastBk() { try { return localStorage.getItem('pdv:bk') || ''; } catch (
 function mais() {
   const lb = lastBk(); let h = '<h2 class="tabtitle">Mais</h2>' + contaCard() + pessoasCard() + eventsCard() + catsCard();
   h += '<section class="card" data-need="config"><h2>Sua loja</h2><p class="hint">Aparece no recibo.</p><div class="field"><label for="s-name">Nome da loja</label><input id="s-name" maxlength="60" autocomplete="off" value="' + esc(D.store.name) + '"></div><div class="field"><label for="s-foot">Mensagem no fim do recibo</label><input id="s-foot" maxlength="120" autocomplete="off" value="' + esc(D.store.footer) + '"></div><div class="btnrow"><button class="btn" data-act="saveStore">Salvar</button></div></section>';
-  h += '<section class="card" data-need="config"><h2>Taxas da maquininha</h2><p class="hint">Digite a taxa (em %) que a maquininha desconta de você em cada forma de pagamento. Os valores estão no seu contrato com a operadora; o app não os conhece, então começam em 0. Cada venda guarda a taxa vigente na hora, e mudar aqui não altera vendas antigas.</p><div class="fgrid">' + FEEKEYS.map(f => '<div class="field"><label for="f-' + f[0] + '">' + f[1] + '</label><div class="pct-in"><input id="f-' + f[0] + '" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + (D.store.fees[f[0]] ? fmtPct(D.store.fees[f[0]]) : '') + '"><span>%</span></div></div>').join('') + '</div><div class="btnrow"><button class="btn" data-act="saveFees">Salvar taxas</button></div></section>';
+  h += '<section class="card" data-need="config"><h2>Taxas da maquininha</h2><p class="hint">Digite a taxa (em %) que a maquininha desconta de você em cada forma de pagamento. Os valores estão no seu contrato com a operadora; o app não os conhece, então começam em 0. Cada venda guarda a taxa vigente na hora, e mudar aqui não altera vendas antigas.</p><div class="field"><label for="f-max">Parcelar no crédito em até</label><select id="f-max">' + [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => '<option value="' + n + '"' + (n === maxInst() ? ' selected' : '') + '>' + n + 'x</option>').join('') + '</select><span class="tip">Depois de mudar, toque em Salvar taxas e preencha a taxa de cada parcela nova.</span></div><div class="fgrid">' + feeKeys().map(f => '<div class="field"><label for="f-' + f[0] + '">' + f[1] + '</label><div class="pct-in"><input id="f-' + f[0] + '" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + (D.store.fees[f[0]] ? fmtPct(D.store.fees[f[0]]) : '') + '"><span>%</span></div></div>').join('') + '</div><div class="btnrow"><button class="btn" data-act="saveFees">Salvar taxas</button></div></section>';
   if (S.imp) h += impCard();
   h += '<section class="card" data-need="products"><h2>Importar produtos por planilha</h2><p class="hint">Traga todos os produtos e variações de uma vez, com SKU, preço e estoque. Salve a planilha do Excel como CSV.</p><div class="btnrow"><button class="btn btn-primary" data-act="csvPick">Escolher arquivo CSV</button><button class="btn" data-act="csvTemplate">Baixar planilha modelo</button></div><p class="foot">Colunas: Produto, Variação, SKU, Preço, Custo, Estoque, Categoria (e, se quiser, Mínimo). Se o SKU já existir, a linha atualiza a variação em vez de criar outra.</p></section>';
   h += '<section class="card" data-need="costs"><h2>Exportar para planilha</h2><p class="hint">Arquivos CSV que abrem no Excel.</p><div class="btnrow"><button class="btn" data-act="csvStock">Baixar estoque</button><button class="btn" data-act="csvSales">Baixar vendas</button></div></section>';
@@ -1524,7 +1531,7 @@ function renderCart() {
     '<div class="actions"><button class="btn" data-act="payfin" data-v="outro">Finalizar como “Outro”</button><button class="btn" data-act="clearCart">Esvaziar carrinho</button></div></details>';
   const foot = '<div class="payhead"><span>Total · ' + plural(t.q, 'item', 'itens') + '</span><strong id="c-ftotal">' + brl(t.total) + '</strong></div>' +
     '<div class="payrow"><button class="btn btn-primary" data-act="payfin" data-v="pix">Pix</button><button class="btn btn-primary" data-act="payfin" data-v="debito">Débito</button><button class="btn btn-primary" data-act="payfin" data-v="dinheiro">Dinheiro</button></div>' +
-    '<div class="payrow"><span class="paylab">Crédito</span>' + [1, 2, 3].map(n => '<button class="btn" data-act="payfin" data-v="credito" data-n="' + n + '">' + n + 'x</button>').join('') + '</div>' +
+    '<div class="payrow"><span class="paylab">Crédito</span>' + credBtns() + '</div>' +
     '<button class="btn" data-act="close">Continuar vendendo</button>';
   sheetWrap('Carrinho', plural(t.q, 'item', 'itens') + ' · toque na forma de pagamento para finalizar', body, foot);
   const a = document.querySelector('.sheet .actions'); if (a) a.classList.add('cartfoot');
@@ -1533,7 +1540,7 @@ function renderCart() {
 function updateCartTotals() {
   const c = S.cart, t = totals();
   if ($('c-sub')) $('c-sub').textContent = brl(t.sub); if ($('c-dv')) $('c-dv').textContent = '− ' + brl(t.disc); if ($('c-ftotal')) $('c-ftotal').textContent = brl(t.total); if ($('c-total')) $('c-total').textContent = brl(t.total);
-  const inf = $('c-info'); if (inf) { const n = c.pay === 'credito' ? (c.inst >= 1 && c.inst <= 3 ? c.inst : 1) : 0, bp = feeBp(c.pay, n), fee = Math.round(t.total * bp / 10000); inf.textContent = (n > 1 ? n + 'x de ' + brl(Math.round(t.total / n)) + '. ' : '') + (bp ? 'Taxa da maquininha (' + fmtPct(bp) + '%): ' + brl(fee) + ' · você recebe ' + brl(t.total - fee) + '.' : ''); }
+  const inf = $('c-info'); if (inf) { const n = c.pay === 'credito' ? instOk(c.inst) : 0, bp = feeBp(c.pay, n), fee = Math.round(t.total * bp / 10000); inf.textContent = (n > 1 ? n + 'x de ' + brl(Math.round(t.total / n)) + '. ' : '') + (bp ? 'Taxa da maquininha (' + fmtPct(bp) + '%): ' + brl(fee) + ' · você recebe ' + brl(t.total - fee) + '.' : ''); }
   const chg = $('c-chg'); if (chg) { const r = parseMoney(val('c-recv')); chg.textContent = r ? (r >= t.total ? 'Troco: ' + brl(r - t.total) : 'Faltam ' + brl(t.total - r)) : ''; }
   document.querySelectorAll('[data-lt]').forEach(el => { const l = c.items.find(x => x.vid === el.dataset.lt); if (l) el.textContent = brl(l.qty * l.price); });
   renderBar();
@@ -1705,7 +1712,7 @@ function renderScanPay() {
   if (!t || !t.q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="spsum"><span>' + plural(t.q, 'item', 'itens') + '</span><span>' + brl(t.total) + '</span></div>' +
     '<div class="payrow"><button class="btn" data-act="payfin" data-v="pix">Pix</button><button class="btn" data-act="payfin" data-v="debito">Débito</button><button class="btn" data-act="payfin" data-v="dinheiro">Dinheiro</button></div>' +
-    '<div class="payrow"><span class="paylab">Crédito</span>' + [1, 2, 3].map(n => '<button class="btn" data-act="payfin" data-v="credito" data-n="' + n + '">' + n + 'x</button>').join('') + '</div>';
+    '<div class="payrow"><span class="paylab">Crédito</span>' + credBtns() + '</div>';
 }
 function setMsg(html, bad) { const m = $('smsg'); if (m) { m.className = 'smsg' + (bad ? ' bad' : ''); m.innerHTML = html; } const t = $('stitle'); if (t) t.textContent = scanTitle(); renderScanPay(); }
 async function openScan(mode, cb) {
@@ -1978,7 +1985,7 @@ document.addEventListener('click', ev => {
     case 'torch': toggleTorch(); break;
     case 'regSku': { const sku = ds.sku; closeScan(true); render(); openNewProduct(sku); break; }
     case 'applyCount': applyCount(); break;
-    case 'saveFees': { const f = {}; FEEKEYS.forEach(k => { const b = parsePct(val('f-' + k[0])); if (b) f[k[0]] = b; }); D.store.fees = f; save(); render(); toast('Taxas salvas. Valem para as próximas vendas.'); break; }
+    case 'saveFees': { const f = {}; feeKeys().forEach(k => { const b = parsePct(val('f-' + k[0])); if (b) f[k[0]] = b; }); Object.keys(D.store.fees || {}).forEach(k => { if (!f[k] && !feeKeys().some(x => x[0] === k) && D.store.fees[k]) f[k] = D.store.fees[k]; }); D.store.maxInst = +val('f-max') || 3; D.store.fees = f; save(); render(); toast('Taxas salvas. Valem para as próximas vendas.'); if (D.store.maxInst > 3) { const miss = []; for (let n = 4; n <= D.store.maxInst; n++) if (!f['c' + n]) miss.push(n + 'x'); if (miss.length) setTimeout(() => toast('Falta a taxa de: ' + miss.join(', ') + '.'), 3200); } break; }
     case 'csvReport': csvReport(); break;
     case 'saveStore': D.store.name = val('s-name').trim(); D.store.footer = val('s-foot').trim(); save(); render(); toast('Dados da loja salvos.'); break;
     case 'csvPick': $('f-csv').click(); break;
@@ -2098,7 +2105,7 @@ function stable(o) {
 const sigOf = o => h32(stable(o));
 const clone = o => JSON.parse(JSON.stringify(o));
 const prodDoc = p => { const d = clone(p); d.variants = (d.variants || []).map(v => { delete v.stock; return v; }); return d; };
-const storeDoc = () => clone({ name: D.store.name || '', footer: D.store.footer || '', fees: D.store.fees || {}, cats: D.store.cats || [], events: D.store.events || [], curEv: D.store.curEv || '', evDay: D.store.evDay || '', printCost: printCost(), pedidosDesde: D.store.pedidosDesde || '', pedidosUrl: D.store.pedidosUrl || '', skuMap: D.store.skuMap || {} });
+const storeDoc = () => clone({ name: D.store.name || '', footer: D.store.footer || '', fees: D.store.fees || {}, cats: D.store.cats || [], events: D.store.events || [], curEv: D.store.curEv || '', evDay: D.store.evDay || '', printCost: printCost(), maxInst: D.store.maxInst || 3, pedidosDesde: D.store.pedidosDesde || '', pedidosUrl: D.store.pedidosUrl || '', skuMap: D.store.skuMap || {} });
 const hasCfg = () => !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && window.PDVCloud);
 const cloudOn = () => CL.on && !!CL.user;
 function cloudPersist() { if (!CL.uid) return; lsSet('pdv:sig:' + SK, JSON.stringify(CL.sig)); lsSet('pdv:smap:' + SK, JSON.stringify(CL.stockMap)); }
@@ -2266,7 +2273,7 @@ function remoteMove(id, x) {
 }
 function remoteStore(x) {
   if (CL.sig.st && CL.sig.st !== sigOf(storeDoc())) return false;
-  D.store.name = x.name || ''; D.store.footer = x.footer || ''; D.store.fees = x.fees || {}; if (Array.isArray(x.cats)) D.store.cats = x.cats.filter(c => typeof c === 'string' && c.trim()); if (Array.isArray(x.events)) D.store.events = x.events.filter(e => e && e.id && e.name); D.store.curEv = x.curEv || ''; D.store.evDay = x.evDay || ''; if (x.printCost != null) D.store.printCost = x.printCost; D.store.pedidosDesde = x.pedidosDesde || ''; D.store.pedidosUrl = x.pedidosUrl || ''; D.store.skuMap = x.skuMap && typeof x.skuMap === 'object' ? x.skuMap : {}; CL.sig.st = sigOf(storeDoc()); return true;
+  D.store.name = x.name || ''; D.store.footer = x.footer || ''; D.store.fees = x.fees || {}; if (Array.isArray(x.cats)) D.store.cats = x.cats.filter(c => typeof c === 'string' && c.trim()); if (Array.isArray(x.events)) D.store.events = x.events.filter(e => e && e.id && e.name); D.store.curEv = x.curEv || ''; D.store.evDay = x.evDay || ''; if (x.printCost != null) D.store.printCost = x.printCost; D.store.maxInst = x.maxInst || 3; D.store.pedidosDesde = x.pedidosDesde || ''; D.store.pedidosUrl = x.pedidosUrl || ''; D.store.skuMap = x.skuMap && typeof x.skuMap === 'object' ? x.skuMap : {}; CL.sig.st = sigOf(storeDoc()); return true;
 }
 function cloudPush() {
   if (!cloudOn() || !CL.ready) return;
