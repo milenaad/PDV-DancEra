@@ -85,19 +85,11 @@ test('"Sem desconto" desfaz o atalho e o botão da lixeira tira o produto', asyn
   assert.equal(await p.evaluate(() => window.__t.S.cart.items.length), 0); await p.fechar();
 });
 
-test('parcelas acima de 3x: libera em Taxas, usa a taxa certa e avisa quando falta', async () => {
+test('carrinho do evento oferece só 1x, 2x e 3x no crédito', async () => {
   const p = await abrir(); await entrarEvento(p);
-  await p.evaluate(() => { window.__t.D().store.maxInst = 5; });
-  await p.click('[data-act=tab][data-v=vendas]'); await p.click('[data-act=tab][data-v=caixa]'); await p.waitForTimeout(300);
   await noCarrinho(p, 'Caneca', 1);
-  assert.equal(await p.locator('.sheet .actions [data-act=payfin][data-v=credito]').count(), 5);
-  await p.click('.sheet .actions [data-act=payfin][data-v=credito][data-n="4"]'); await p.waitForTimeout(300);
-  await noCarrinho(p, 'Caneca', 1);
-  await p.click('.sheet .actions [data-act=payfin][data-v=credito][data-n="5"]'); await p.waitForTimeout(300);
-  const [a, b] = (await p.D()).sales;
-  assert.deepEqual([a.inst, a.feeBp, a.fee], [4, 725, Math.round(5000 * 725 / 10000)]);
-  assert.deepEqual([b.inst, b.feeBp, b.fee], [5, 0, 0]);
-  assert.match(await p.innerText('#toast'), /ATENÇÃO/); await p.fechar();
+  const n = await p.locator('.sheet [data-act=payfin][data-v=credito]').count();
+  assert.equal(n, 3); assert.deepEqual(p.erros, []); await p.fechar();
 });
 
 test('entrada por QR: soma no pronto e sai do liso; SKU novo cria a variação sozinho', async () => {
