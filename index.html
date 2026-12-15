@@ -189,6 +189,10 @@ details.more { margin: 6px 0 10px; border: 1px solid var(--line); border-radius:
 details.more > summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
 details.more[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .sheet .actions.cartfoot { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); margin: 8px -16px calc(-18px - env(safe-area-inset-bottom, 0px)); padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); gap: 8px; }
+.discbox { margin: 14px 0 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--brand-soft); }
+.discbox .seg { margin-bottom: 8px; }
+.totbox { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); }
+.totbox .grand { font-size: 22px; }
 .payhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
 .payhead strong { font-family: var(--display); font-size: 24px; }
 .payrow { display: flex; gap: 8px; align-items: center; }
@@ -1510,9 +1514,11 @@ function renderCart() {
   if (!L.length) { closeSheet(); renderBar(); return; }
   const lines = L.map(({ l, p, v }) => '<div class="cline"><div class="clhead"><div><div class="t1">' + esc(p.name) + '</div><div class="t2">' + esc(v.label || 'Única') + ' · ' + esc(v.sku || 'sem SKU') + (l.qty > (v.stock || 0) ? ' · <span class="warnt">estoque do sistema: ' + (v.stock || 0) + '</span>' : '') + '</div></div><button class="trash" data-act="cdel" data-vid="' + v.id + '" aria-label="Tirar do carrinho">' + IC.trash + '</button></div><div class="ctl"><div class="stepper"><button data-act="cdec" data-vid="' + v.id + '" aria-label="Tirar uma unidade">−</button><span>' + l.qty + '</span><button data-act="cinc" data-vid="' + v.id + '" aria-label="Adicionar mais uma">+</button></div><span class="x">×</span><input data-lp="' + v.id + '"' + (can('discount') ? '' : ' readonly') + ' inputmode="decimal" value="' + fmtIn(l.price) + '" aria-label="Preço unitário"><span class="lt" data-lt="' + v.id + '">' + brl(l.qty * l.price) + '</span></div></div>').join('');
   const body = '<div class="list" style="margin-top:0">' + lines + '</div>' +
-    '<div style="margin:14px 0 8px"><div class="totline"><span>Subtotal</span><span id="c-sub">' + brl(t.sub) + '</span></div><div class="totline"><span>Desconto</span><span id="c-dv">− ' + brl(t.disc) + '</span></div></div>' +
-    '<details class="more"><summary>Mais opções (desconto, dinheiro, observação)</summary>' +
-    '<div data-need="discount"><div class="seg" role="group" aria-label="Tipo de desconto" style="margin-bottom:8px"><button data-act="dtype" data-v="val" aria-pressed="' + (c.dtype === 'val') + '">Desconto em R$</button><button data-act="dtype" data-v="pct" aria-pressed="' + (c.dtype === 'pct') + '">Desconto em %</button></div><div class="field"><input id="c-disc" inputmode="decimal" autocomplete="off" placeholder="' + (c.dtype === 'pct' ? 'Ex.: 10' : 'Ex.: 5,00') + '" value="' + esc(c.disc) + '" aria-label="Desconto"></div></div>' +
+    '<div class="discbox" data-need="discount"><div class="seg" role="group" aria-label="Tipo de desconto" style="margin-bottom:8px"><button data-act="dtype" data-v="val" aria-pressed="' + (c.dtype === 'val') + '">Desconto em R$</button><button data-act="dtype" data-v="pct" aria-pressed="' + (c.dtype === 'pct') + '">Desconto em %</button></div>' +
+    '<input id="c-disc" inputmode="decimal" autocomplete="off" placeholder="' + (c.dtype === 'pct' ? 'Ex.: 10' : 'Ex.: 5,00') + '" value="' + esc(c.disc) + '" aria-label="Desconto" style="margin-bottom:8px">' +
+    '<div class="chips scrollx">' + [5, 10, 15, 20].map(n => '<button class="chip" data-act="dpct" data-v="' + n + '" aria-pressed="' + (c.dtype === 'pct' && String(c.disc) === String(n)) + '">' + n + '%</button>').join('') + '<button class="chip" data-act="dpct" data-v="">Sem desconto</button></div></div>' +
+    '<div class="totbox"><div class="totline"><span>Subtotal</span><span id="c-sub">' + brl(t.sub) + '</span></div><div class="totline"><span>Desconto</span><span id="c-dv">− ' + brl(t.disc) + '</span></div><div class="totline grand"><span>Total com desconto</span><span id="c-total">' + brl(t.total) + '</span></div></div>' +
+    '<details class="more"><summary>Mais opções (dinheiro, observação)</summary>' +
     fld('Valor recebido (só se for dinheiro)', 'c-recv', moneyIn('c-recv', c.recv), '<span id="c-chg"></span>') +
     fld('Observação', 'c-note', '<input id="c-note" maxlength="120" autocomplete="off" value="' + esc(c.note) + '">') +
     '<div class="actions"><button class="btn" data-act="payfin" data-v="outro">Finalizar como “Outro”</button><button class="btn" data-act="clearCart">Esvaziar carrinho</button></div></details>';
@@ -1526,7 +1532,7 @@ function renderCart() {
 }
 function updateCartTotals() {
   const c = S.cart, t = totals();
-  if ($('c-sub')) $('c-sub').textContent = brl(t.sub); if ($('c-dv')) $('c-dv').textContent = '− ' + brl(t.disc); if ($('c-ftotal')) $('c-ftotal').textContent = brl(t.total);
+  if ($('c-sub')) $('c-sub').textContent = brl(t.sub); if ($('c-dv')) $('c-dv').textContent = '− ' + brl(t.disc); if ($('c-ftotal')) $('c-ftotal').textContent = brl(t.total); if ($('c-total')) $('c-total').textContent = brl(t.total);
   const inf = $('c-info'); if (inf) { const n = c.pay === 'credito' ? (c.inst >= 1 && c.inst <= 3 ? c.inst : 1) : 0, bp = feeBp(c.pay, n), fee = Math.round(t.total * bp / 10000); inf.textContent = (n > 1 ? n + 'x de ' + brl(Math.round(t.total / n)) + '. ' : '') + (bp ? 'Taxa da maquininha (' + fmtPct(bp) + '%): ' + brl(fee) + ' · você recebe ' + brl(t.total - fee) + '.' : ''); }
   const chg = $('c-chg'); if (chg) { const r = parseMoney(val('c-recv')); chg.textContent = r ? (r >= t.total ? 'Troco: ' + brl(r - t.total) : 'Faltam ' + brl(t.total - r)) : ''; }
   document.querySelectorAll('[data-lt]').forEach(el => { const l = c.items.find(x => x.vid === el.dataset.lt); if (l) el.textContent = brl(l.qty * l.price); });
@@ -1920,6 +1926,7 @@ document.addEventListener('click', ev => {
     case 'cart': openCart(); break;
     case 'cinc': addCart(ds.vid, 1); renderCart(); break;
     case 'cdec': addCart(ds.vid, -1); renderCart(); break;
+    case 'dpct': collectCart(); S.cart.dtype = ds.v ? 'pct' : S.cart.dtype; S.cart.disc = ds.v; if ($('c-disc')) $('c-disc').value = ds.v; saveCart(); renderCart(); break;
     case 'cdel': S.cart.items = S.cart.items.filter(x => x.vid !== ds.vid); saveCart(); renderCart(); break;
     case 'payfin': collectCart(); quickFinish(ds.v, +ds.n || 1); break;
     case 'inst': collectCart(); S.cart.inst = +ds.v; saveCart(); renderCart(); break;
@@ -2063,7 +2070,7 @@ const ACTPERM = {
   evExtras: 'config', exAdd: 'config', exDel: 'config',
   newProduct: 'products', saveNewProduct: 'products', editProduct: 'products', saveProduct: 'products', newVariant: 'products', editVariant: 'products', saveVariant: 'products', batch: 'products', saveBatch: 'products', backProduct: 'products', regSku: 'products', regVar: 'products', skuAddTo: 'products', skuOpenV: 'products', skuForce: 'products', skuIn: 'stock', csvPick: 'products', impApply: 'products', delProduct: 'products', delVariant: 'products',
   adjust: 'stock', adjustFromV: 'stock', amode: 'stock', saveAdjust: 'stock', scanIn: 'stock', scanCount: 'stock', applyCount: 'stock', dropCount: 'stock',
-  ordOpen: 'stock', ordRefresh: 'stock', ordCfg: 'config', ordCfgSave: 'config', ordLink: 'stock', ordSkip: 'stock', scanSale: 'sell', payfin: 'sell', cdel: 'sell', pick: 'sell', addv: 'sell', vinc: 'sell', vdec: 'sell', cart: 'sell', cinc: 'sell', cdec: 'sell', inst: 'sell', dtype: 'sell', pay: 'sell', clearCart: 'sell', finish: 'sell',
+  ordOpen: 'stock', ordRefresh: 'stock', ordCfg: 'config', ordCfgSave: 'config', ordLink: 'stock', ordSkip: 'stock', scanSale: 'sell', dpct: 'sell', payfin: 'sell', cdel: 'sell', pick: 'sell', addv: 'sell', vinc: 'sell', vdec: 'sell', cart: 'sell', cinc: 'sell', cdec: 'sell', inst: 'sell', dtype: 'sell', pay: 'sell', clearCart: 'sell', finish: 'sell',
   cancelSale: 'cancel', sale: 'reports', csvSales: 'costs', csvReport: 'costs', csvStock: 'costs',
   saveFees: 'config', saveStore: 'config', bkExport: 'config', bkFile: 'config', bkPaste: 'config', bkApply: 'config', bkCancel: 'config'
 };
