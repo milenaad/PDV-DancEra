@@ -149,7 +149,7 @@ body.nonav .wrap { padding-bottom: 48px; }
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .chk { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; }
 .chk input { width: 20px; height: 20px; flex: none; }
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(140px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 60; max-width: calc(100% - 32px); text-align: center; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(76px + env(safe-area-inset-top, 0px)); pointer-events: none; background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 60; max-width: calc(100% - 32px); text-align: center; }
 
 .evo { display: flex; gap: 4px; height: 130px; border-bottom: 1px solid var(--axis); }
 .evo .col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
@@ -175,6 +175,29 @@ body.nonav .wrap { padding-bottom: 48px; }
 .srow { display: flex; gap: 8px; flex-wrap: wrap; }
 #scan .btn { background: #fcfcfb; color: #0b0b0b; border-color: #fcfcfb; }
 #scan .smsg .btn { margin-top: 8px; }
+
+.chips.scrollx { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; scrollbar-width: none; }
+.chips.scrollx::-webkit-scrollbar { display: none; }
+.chips.scrollx .chip { flex: 0 0 auto; white-space: nowrap; }
+.cartpill { background: var(--brand); color: #fff; margin-left: 6px; }
+.cartpill::before { display: none; }
+.clhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.trash { flex: 0 0 auto; width: 42px; height: 42px; border: 1px solid var(--line); background: #fff; border-radius: 12px; display: grid; place-items: center; color: var(--danger); }
+.trash .i { width: 20px; height: 20px; }
+.cline .stepper button { min-width: 46px; min-height: 46px; font-size: 20px; }
+details.more { margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; }
+details.more > summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+details.more[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.sheet .actions.cartfoot { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); margin: 8px -16px calc(-18px - env(safe-area-inset-bottom, 0px)); padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); gap: 8px; }
+.payhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+.payhead strong { font-family: var(--display); font-size: 24px; }
+.payrow { display: flex; gap: 8px; align-items: center; }
+.payrow .btn { flex: 1; min-height: 50px; }
+.paylab { font-size: 14px; font-weight: 600; min-width: 62px; }
+.spsum { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #fff; }
+#scan .paylab { color: #fff; }
+details.evgrp > summary { font-weight: 600; padding: 12px 4px; cursor: pointer; border-bottom: 1px solid var(--line); }
+details.evgrp details.evgrp { margin-left: 10px; }
 @media (prefers-reduced-motion: no-preference) { .fill, .evo .b { transition: height .25s, width .25s; } }
 #c-info { margin: 4px 0 14px; color: var(--ink2); font-size: 14px; }
 #c-info:empty { display: none; }
@@ -258,7 +281,8 @@ const IC = {
   stock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   rcpt: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
   more: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
-  right: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
+  right: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
 };
 
 /* ---------- helpers ---------- */
@@ -309,13 +333,16 @@ const evExtra = e => evExtras(e).reduce((a, x) => a + (x.amt || 0), 0);
 /* custo do evento = valor cobrado + percentual sobre a venda + custos extras (estacionamento, alimentação...) */
 const evCost = (e, total) => (e.fixed || 0) + Math.round(total * (e.bp || 0) / 10000) + evExtra(e);
 const evCostTxt = e => [e.fixed ? brl(e.fixed) : '', e.bp ? fmtPct(e.bp) + '% da venda' : '', evExtras(e).length ? 'extras ' + brl(evExtra(e)) : ''].filter(Boolean).join(' + ');
-const evTest = s => { const f = S.evf; if (!f) return true; if (f === 'none') return !s.ev; if (f.indexOf('ev:') === 0) return !!s.ev && s.ev.id === f.slice(3); if (f.indexOf('nm:') === 0) return !!s.ev && norm(s.ev.name) === f.slice(3); return true; };
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const perOk = (f, ts) => { const d = new Date(ts || 0), k = f.slice(4), y = String(d.getFullYear()); return k.length === 4 ? y === k : y + '-' + pad(d.getMonth() + 1) === k; };
+const evsOf = f => evList().filter(e => f.indexOf('ev:') === 0 ? e.id === f.slice(3) : f.indexOf('per:') === 0 ? perOk(f, e.start) : norm(e.name) === f.slice(3));
+const evTest = s => { const f = S.evf; if (!f) return true; if (f === 'none') return !s.ev; if (f.indexOf('per:') === 0) return !!s.ev && perOk(f, (evById(s.ev.id) || {}).start || s.ts); if (f.indexOf('ev:') === 0) return !!s.ev && s.ev.id === f.slice(3); if (f.indexOf('nm:') === 0) return !!s.ev && norm(s.ev.name) === f.slice(3); return true; };
 const catOk = p => !S.cat || (S.cat === '__none' ? !p.cat : norm(p.cat) === norm(S.cat));
 function catBar() {
   const list = catNames(), none = D.products.some(p => !p.cat);
   if (S.cat && S.cat !== '__none' && !list.some(c => norm(c) === norm(S.cat))) S.cat = '';
   const b = (v, t) => '<button class="chip" data-act="catf" data-v="' + esc(v) + '" aria-pressed="' + (S.cat === v) + '">' + esc(t) + '</button>';
-  return '<div class="pbar"><div class="chips" role="group" aria-label="Categoria">' + b('', 'Todas') + list.map(c => b(c, c)).join('') + (none ? b('__none', 'Sem categoria') : '') + '</div></div>';
+  return '<div class="pbar"><div class="chips scrollx" role="group" aria-label="Categoria">' + b('', 'Todas') + list.map(c => b(c, c)).join('') + (none ? b('__none', 'Sem categoria') : '') + '</div></div>';
 }
 function catField(cur) {
   const list = catNames();
@@ -478,7 +505,8 @@ function renderBar() {
   el.innerHTML = t.q ? '<button class="cb" data-act="cart"><span><strong>' + plural(t.q, 'item', 'itens') + '</strong> no carrinho</span><span class="cbv">' + brl(t.total) + ' · Finalizar</span></button>' : '';
 }
 function newSaleReset() { S.cart = { items: [], disc: '', dtype: 'val', pay: S.cart.pay || 'dinheiro', recv: '', cust: '', note: '', inst: 1 }; saveCart(); }
-function finishSale() {
+function finishSale(o) {
+  o = o || {};
   if (!can('sell')) { toast('Você não tem permissão para vender.'); return; }
   collectCart();
   if (!can('discount')) { S.cart.disc = ''; S.cart.items.forEach(l => { const h = index().byId.get(l.vid); if (h) l.price = h.v.price || 0; }); }
@@ -494,33 +522,18 @@ function finishSale() {
     sale.items.push({ vid: v.id, pid: p.id, name: p.name, label: v.label || '', sku: v.sku || '', qty: l.qty, price: l.price, cost: v.cost || 0 });
     moveStock(v, -l.qty, 'venda', '', sale.id);
   });
-  D.sales.push(sale); save(); newSaleReset(); closeSheet(); render(); openSale(sale.id, true);
+  D.sales.push(sale); save(); newSaleReset();
+  const info = brl(sale.total) + ' · ' + payLabel(sale) + (sale.change > 0 ? ' · troco ' + brl(sale.change) : '');
+  if (o.stay) { sc.undo = []; sc.last = ''; beep(true); setMsg('✓ Venda nº ' + sale.n + ' registrada<small>' + esc(info) + '</small>'); return; }
+  closeSheet(); render(); toast('Venda nº ' + sale.n + ' registrada · ' + info);
 }
+function quickFinish(pay, n) { if (!can('sell')) { toast('Você não tem permissão para vender.'); return; } S.cart.pay = pay; S.cart.inst = n || 1; saveCart(); finishSale({ stay: sc.on }); }
 function cancelSale(id) {
   const s = D.sales.find(x => x.id === id); if (!s || s.status !== 'ok') return;
   const I = index();
   s.items.forEach(i => { const h = I.byId.get(i.vid); if (h) moveStock(h.v, i.qty, 'cancelamento', 'Venda nº ' + s.n, s.id); });
   s.status = 'canceled'; s.canceledAt = Date.now(); save(); closeSheet(); render(); toast('Venda cancelada e estoque devolvido.');
 }
-function receiptText(s) {
-  const L = [];
-  if (D.store.name) L.push(D.store.name);
-  L.push('Venda nº ' + s.n + ' · ' + fmtDate(s.ts) + ' ' + fmtTime(s.ts)); L.push('');
-  s.items.forEach(i => L.push(i.qty + 'x ' + i.name + (i.label ? ' (' + i.label + ')' : '') + ' — ' + brl(i.qty * i.price)));
-  L.push('');
-  if (s.disc) { L.push('Subtotal: ' + brl(s.sub)); L.push('Desconto: -' + brl(s.disc)); }
-  L.push('Total: ' + brl(s.total)); L.push('Pagamento: ' + payLabel(s) + (s.pay === 'credito' && s.inst > 1 ? ' de ' + brl(Math.round(s.total / s.inst)) : ''));
-  if (s.pay === 'dinheiro' && s.recv > 0) { L.push('Recebido: ' + brl(s.recv)); L.push('Troco: ' + brl(s.change)); }
-  if (s.cust) L.push('Cliente: ' + s.cust);
-  if (D.store.footer) { L.push(''); L.push(D.store.footer); }
-  return L.join('\n');
-}
-async function shareReceipt(id) {
-  const s = D.sales.find(x => x.id === id); if (!s) return; const text = receiptText(s);
-  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); toast('Recibo copiado.'); } catch (e) { toast('Não foi possível compartilhar.'); }
-}
-
 /* ---------- telas ---------- */
 function header() {
   return '<header class="brand"><img class="logo" src="logo.png" alt="" width="101" height="76"><h1 class="sr">' + esc(D.store.name || 'Meu PDV') + '</h1><span class="note" id="hnote">' + cloudLabel() + '</span></header>';
@@ -536,6 +549,7 @@ function moreBtn(total, shown) { return total > shown ? '<button class="linkbtn"
 function onboarding() {
   return '<div class="empty"><h2>Cadastre seus produtos</h2><p>Crie um produto e todas as variações dele (cor, tamanho, medida), sem limite. Se você já tem uma planilha, importe em Mais.</p><div class="btns"><button class="btn btn-primary" data-act="newProduct">Novo produto</button><button class="btn" data-act="gomais">Importar planilha</button></div></div>';
 }
+const cartCountP = p => S.cart.items.reduce((a, l) => a + (p.variants.some(v => v.id === l.vid) ? l.qty : 0), 0);
 function prodRows(q, kind) {
   let P = D.products.filter(p => (kind === 'caixa' ? isPronto(p) : ofKind(p)) && matchP(p, q));
   if (S.cat) P = P.filter(catOk);
@@ -547,7 +561,7 @@ function prodRows(q, kind) {
   h += '<div class="list">' + shown.map(p => {
     const st = totalStock(p), out = p.variants.filter(v => (v.stock || 0) <= 0).length;
     const sub = plural(p.variants.length, 'variação', 'variações') + ' · ' + plural(st, 'peça', 'peças') + (out ? ' · ' + plural(out, 'sem estoque', 'sem estoque') : '');
-    return '<button class="row" data-act="' + (kind === 'caixa' ? 'pick' : 'editProduct') + '" data-id="' + p.id + '"><div class="mid"><div class="t1">' + esc(p.name) + '</div><div class="t2">' + esc(sub) + '</div></div><span class="amt">' + esc(priceRange(p)) + '</span></button>';
+    return '<button class="row" data-act="' + (kind === 'caixa' ? 'pick' : 'editProduct') + '" data-id="' + p.id + '"><div class="mid"><div class="t1">' + esc(p.name) + (kind === 'caixa' && cartCountP(p) ? '<span class="pill cartpill">' + cartCountP(p) + ' no carrinho</span>' : '') + '</div><div class="t2">' + esc(sub) + '</div></div><span class="amt">' + esc(priceRange(p)) + '</span></button>';
   }).join('') + '</div>' + moreBtn(P.length, shown.length);
   return h;
 }
@@ -623,20 +637,30 @@ function evBar() {
   return '<div class="evbar"><div class="mid"><div class="t1">' + esc(evLabel(ce)) + '</div><div class="t2">' + (cost ? 'Custo do evento: ' + esc(cost) : 'Custo do evento não informado') + '</div></div>' + (can('config') ? '<button class="btn" data-act="evExtras" data-id="' + ce.id + '">+ Custo extra</button>' : '') + '<button class="btn" data-act="evEdit" data-id="' + ce.id + '">Editar</button><button class="btn" data-act="evNew">Trocar</button><button class="btn" data-act="evEnd">Encerrar</button></div>';
 }
 function eventsCard() {
-  const evs = evList().slice().sort((a, b) => (b.start || 0) - (a.start || 0));
-  return '<section class="card" data-need="config"><h2>Eventos</h2><p class="hint">Cada edição de cada evento. As vendas feitas com o evento aberto ficam ligadas a ele, e o relatório em Vendas mostra o resultado depois de descontar o custo do evento.</p>' +
-    (evs.length ? '<div class="list" style="margin-top:0">' + evs.map(e => '<div class="row"><div class="mid"><div class="t1">' + esc(evLabel(e)) + (D.store.curEv === e.id ? ' <span class="pill">Aberto</span>' : '') + '</div><div class="t2">' + fmtDate(e.start) + ' · ' + esc(evCostTxt(e) || 'sem custo informado') + '</div></div><button class="btn" data-act="evEdit" data-id="' + e.id + '">Editar</button></div>').join('') + '</div>' : '<p class="foot">Nenhum evento ainda. Ele é criado quando você abre o dia no Caixa.</p>') +
+  const evs = evList().slice().sort((a, b) => (b.start || 0) - (a.start || 0)), yrs = [];
+  evs.forEach(e => { const d = new Date(e.start || 0), y = d.getFullYear(), m = d.getMonth(); let Y = yrs.find(x => x.y === y); if (!Y) yrs.push(Y = { y, ms: [] }); let M = Y.ms.find(x => x.m === m); if (!M) Y.ms.push(M = { m, list: [] }); M.list.push(e); });
+  const row = e => '<div class="row"><div class="mid"><div class="t1">' + esc(evLabel(e)) + (D.store.curEv === e.id ? ' <span class="pill">Aberto</span>' : '') + '</div><div class="t2">' + fmtDate(e.start) + ' · ' + esc(evCostTxt(e) || 'sem custo informado') + '</div></div><button class="btn" data-act="evEdit" data-id="' + e.id + '">Editar</button></div>';
+  const body = yrs.map((Y, i) => '<details class="evgrp"' + (i === 0 ? ' open' : '') + '><summary>' + Y.y + ' · ' + plural(Y.ms.reduce((a, M) => a + M.list.length, 0), 'evento', 'eventos') + '</summary>' + Y.ms.map((M, j) => '<details class="evgrp"' + (i === 0 && j === 0 ? ' open' : '') + '><summary>' + MESES[M.m] + ' · ' + plural(M.list.length, 'evento', 'eventos') + '</summary><div class="list" style="margin-top:0">' + M.list.map(row).join('') + '</div></details>').join('') + '</details>').join('');
+  return '<section class="card" data-need="config"><h2>Eventos</h2><p class="hint">Cada edição de cada evento, organizada por ano e mês. As vendas feitas com o evento aberto ficam ligadas a ele, e o relatório em Vendas mostra o resultado depois de descontar o custo do evento.</p>' +
+    (evs.length ? body : '<p class="foot">Nenhum evento ainda. Ele é criado quando você abre o dia no Caixa.</p>') +
     '<div class="btnrow"><button class="btn btn-primary" data-act="evNew">Novo evento</button></div></section>';
 }
 function evFilterHtml() {
   const evs = evList().slice().sort((a, b) => (b.start || 0) - (a.start || 0)); if (!evs.length) return '';
-  const names = []; evs.forEach(e => { if (!names.some(n => norm(n) === norm(e.name))) names.push(e.name); });
+  const yOf = e => String(new Date(e.start || 0).getFullYear()), mOf = e => pad(new Date(e.start || 0).getMonth() + 1);
+  const yrs = Array.from(new Set(evs.map(yOf))), y = yrs.indexOf(S.evy) >= 0 ? S.evy : '';
+  const inY = y ? evs.filter(e => yOf(e) === y) : [], mons = Array.from(new Set(inY.map(mOf)));
+  const m = mons.indexOf(S.evm) >= 0 ? S.evm : '', inP = m ? inY.filter(e => mOf(e) === m) : inY;
+  const perKey = y ? 'per:' + y + (m ? '-' + m : '') : '';
   const o = (v, t) => '<option value="' + esc(v) + '"' + (S.evf === v ? ' selected' : '') + '>' + esc(t) + '</option>';
-  return '<div class="field" style="margin-top:12px"><label for="evf">Evento</label><select id="evf">' + o('', 'Todas as vendas (pelo período)') + evs.map(e => o('ev:' + e.id, evLabel(e) + ' · ' + fmtDate(e.start))).join('') + names.map(n => o('nm:' + norm(n), 'Todas as edições: ' + n)).join('') + o('none', 'Vendas sem evento') + '</select></div>';
+  const names = []; (y ? inP : evs).forEach(e => { if (!names.some(n => norm(n) === norm(e.name))) names.push(e.name); });
+  return '<div class="two" style="margin-top:12px"><div class="field"><label for="evy">Ano</label><select id="evy"><option value="">Todos</option>' + yrs.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
+    '<div class="field"><label for="evm">Mês</label><select id="evm"' + (y ? '' : ' disabled') + '><option value="">Todos</option>' + mons.map(v => '<option value="' + v + '"' + (v === m ? ' selected' : '') + '>' + MESES[+v - 1] + '</option>').join('') + '</select></div></div>' +
+    '<div class="field"><label for="evf">Evento</label><select id="evf">' + o(perKey, y ? 'Todos os eventos de ' + (m ? MESES[+m - 1] + ' ' : '') + y : 'Todas as vendas (pelo período)') + (y ? inP.map(e => o('ev:' + e.id, evLabel(e) + ' · ' + fmtDate(e.start))).join('') : '') + names.map(n => o('nm:' + norm(n), 'Todas as edições: ' + n)).join('') + o('none', 'Vendas sem evento') + '</select></div>';
 }
 function caixa() {
   return (can('config') || curEv() ? evBar() : '') + '<div class="pbar"><button class="btn btn-primary btn-big" data-act="scanSale">' + IC.cam + 'Ler QR Code</button></div>' +
-    (D.products.length ? catBar() + searchBox('Buscar produto, variação ou SKU') + '<div id="list">' + prodRows(S.qs.caixa, 'caixa') + '</div>' : onboarding());
+    (D.products.length ? searchBox('Buscar produto, variação ou SKU') + catBar() + '<div id="list">' + prodRows(S.qs.caixa, 'caixa') + '</div>' : onboarding());
 }
 function produtos() {
   const lz = S.kind === 'liso';
@@ -798,14 +822,14 @@ const sitePcs = r => (r.lines || []).reduce((a, l) => a + (l.qty || 0), 0);
 function vendasSite() {
   const test = periodTest(), all = D.site.filter(r => test(r.ts)).sort((a, b) => b.ts - a.ts), ok = all.filter(siteOk);
   const pcs = ok.reduce((a, r) => a + sitePcs(r), 0), fromL = ok.reduce((a, r) => a + r.lines.filter(l => l.src === 'liso').reduce((x, l) => x + l.qty, 0), 0), val = ok.reduce((a, r) => a + (r.val || 0), 0), sum = k => ok.reduce((a, r) => a + (r[k] || 0), 0), fees = sum('fee') + sum('jur'), fre = sum('frete');
-  let h = '<div class="pbar" style="margin-top:6px"><button class="btn btn-primary" data-act="siteNew">Lançar venda do site</button></div>' +
+  let h = pedidosCard() + '<div class="pbar" style="margin-top:6px"><button class="btn" data-act="siteNew">Lançar venda do site (à mão)</button></div>' +
     '<div class="pbar"><div class="chips" role="group" aria-label="Período">' + [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['tudo', 'Tudo']].map(p => '<button class="chip" data-act="period" data-v="' + p[0] + '" aria-pressed="' + (S.period === p[0]) + '">' + p[1] + '</button>').join('') + '</div></div>' +
     '<div class="kpis big"><div><span class="k">Pedidos</span><span class="kv">' + ok.length + '</span></div><div><span class="k">Peças</span><span class="kv">' + pcs + '</span></div></div>' +
     '<div class="kpis"><div><span class="k">Saíram do liso</span><span class="kv">' + fromL + '</span></div><div><span class="k">Saíram do pronto</span><span class="kv">' + (pcs - fromL) + '</span></div></div>' +
     (val ? (() => { const recv = val - fees - fre, cost = ok.reduce((a, r) => a + siteCostOf(r), 0), pack = sum('pack'), net = recv - cost - pack;
       return '<div class="kpis"><div><span class="k">Valor dos pedidos (bruto)</span><span class="kv">' + brl(val) + '</span></div><div><span class="k">Ticket médio</span><span class="kv">' + brl(Math.round(val / Math.max(1, ok.filter(r => r.val).length))) + '</span></div></div>' +
-        '<div class="kpis"><div><span class="k">Taxas e juros</span><span class="kv">' + brl(fees) + '</span></div><div><span class="k">Frete pago</span><span class="kv">' + brl(fre) + '</span></div></div>' +
-        '<div class="kpis"><div><span class="k">Recebido (bruto − taxas − juros − frete)</span><span class="kv">' + brl(recv) + '</span></div><div data-need="costs"><span class="k">Custo dos produtos</span><span class="kv">' + brl(cost) + '</span></div></div>' +
+        '<div class="kpis"><div><span class="k">Taxas e juros</span><span class="kv">' + brl(fees) + '</span></div><div><span class="k">Envio pago</span><span class="kv">' + brl(fre) + '</span></div></div>' +
+        '<div class="kpis"><div><span class="k">Recebido (bruto − taxas − juros − envio)</span><span class="kv">' + brl(recv) + '</span></div><div data-need="costs"><span class="k">Custo dos produtos</span><span class="kv">' + brl(cost) + '</span></div></div>' +
         '<div class="kpis"><div><span class="k">Embalagem</span><span class="kv">' + brl(pack) + '</span></div><div></div></div>' +
         '<div class="kpis big" data-need="costs"><div><span class="k">Líquido final (recebido − produtos − embalagem)</span><span class="kv">' + brl(net) + '</span></div><div><span class="k">Margem</span><span class="kv">' + (val > 0 ? (net / val * 100).toFixed(1).replace('.', ',') + '%' : '—') + '</span></div></div>'; })() : '');
   const use = new Map(); ok.forEach(r => r.lines.forEach(l => { if (l.src !== 'liso') return; const k = l.sname || 'Liso'; use.set(k, (use.get(k) || 0) + l.qty); }));
@@ -815,6 +839,78 @@ function vendasSite() {
   return h;
 }
 const SITE_PACK = 300;
+/* ---------- pedidos da Nuvemshop (a enviar) ----------
+   Os pedidos chegam do app de finanças (que já fala com a Nuvemshop) e NÃO baixam estoque. A baixa é feita no envio,
+   quando você escolhe de onde sai cada peça. O custo vem sempre dos produtos daqui, nunca da Nuvemshop.
+   "Enviado" = existe uma venda do site com o número do pedido; por isso todos os aparelhos enxergam o mesmo. */
+const OKEY = 'pdv:orders', PKEY = 'pdv:pkey';
+function ordCache() { try { const o = JSON.parse(localStorage.getItem(OKEY) || 'null'); return o && Array.isArray(o.list) ? o : { at: 0, list: [] }; } catch (e) { return { at: 0, list: [] }; } }
+function ordIngest(j) {
+  const list = (j && Array.isArray(j.pedidos) ? j.pedidos : []).map(p => ({
+    id: String(p.id), n: String(p.n), ts: Date.parse(String(p.ts).replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) || 0, total: p.total | 0, taxa: p.taxa | 0, juros: p.juros | 0,
+    custoEnvio: p.custo_envio == null ? null : p.custo_envio | 0, freteCobrado: p.frete_cobrado == null ? null : p.frete_cobrado | 0, metodo: p.metodo || '', parcelas: p.parcelas | 0, cancelado: !!p.cancelado, envio: String(p.envio || ''),
+    itens: (Array.isArray(p.itens) ? p.itens : []).map(i => ({ sku: String(i.sku || ''), nome: String(i.nome || ''), variacao: String(i.variacao || ''), qtd: (i.qtd | 0) || 1, preco: i.preco | 0 }))
+  })).filter(o => o.n && o.ts);
+  try { localStorage.setItem(OKEY, JSON.stringify({ at: Date.now(), list })); } catch (e) {}
+  return list.length;
+}
+/* item sem SKU (ex.: peça lisa) é reconhecido pelo nome + variação; a ligação feita uma vez fica guardada */
+const ordKey = it => it.sku ? norm(it.sku) : norm(it.nome + '|' + it.variacao);
+function ordMatch(it) {
+  const I = index(), h = it.sku ? I.bySku.get(norm(it.sku)) : null; if (h) return h;
+  const m = (D.store.skuMap || {})[ordKey(it)]; return m ? I.byId.get(m) || null : null;
+}
+function ordPending() {
+  const since = D.store.pedidosDesde ? new Date(D.store.pedidosDesde + 'T00:00:00').getTime() : 0;
+  if (!since) return { on: false, list: [], alerts: [] };
+  const sent = new Map(D.site.filter(r => r.ord).map(r => [String(r.ord), r])), list = [], alerts = [];
+  ordCache().list.forEach(o => { if (o.ts < since) return; const r = sent.get(o.n); if (o.cancelado) { if (r && !r.canc) alerts.push({ o, r }); return; } if (!r) list.push(o); });
+  list.sort((a, b) => a.ts - b.ts); return { on: true, list, alerts };
+}
+async function ordRefresh(quiet) {
+  const url = String(D.store.pedidosUrl || '').replace(/\/+$/, ''), key = lsGet(PKEY) || '', since = D.store.pedidosDesde;
+  if (!since || !url || !key) { if (!quiet) toast(!since ? 'Defina a data de início em “Configurar”.' : 'Falta o endereço ou a chave da Nuvemshop em “Configurar”.'); return; }
+  try {
+    const res = await fetch(url + '/api/pdv/pedidos?desde=' + encodeURIComponent(since), { headers: { Authorization: 'Bearer ' + key } });
+    const j = await res.json().catch(() => ({})); if (!res.ok) { if (!quiet) toast(j.erro || 'Não consegui buscar os pedidos.'); return; }
+    const n = ordIngest(j); if (S.mode === 'site' && !S.sheet) render(); if (!quiet) toast('Pedidos atualizados: ' + plural(n, 'pedido', 'pedidos') + ' lido' + (n === 1 ? '' : 's') + '.');
+  } catch (e) { if (!quiet) toast('Sem conexão. Mostrando os últimos pedidos baixados.'); }
+}
+function ordAuto() { if (document.hidden || !D.store.pedidosDesde) return; if (Date.now() - ordCache().at > 5 * 60000) ordRefresh(true); }
+const readyPill = (h, src) => { if (!h || isLiso(h.p)) return ''; const st = h.v.stock || 0; return st > 0 ? '<span class="pill ' + (src === 'liso' ? 'warn' : 'ok') + '">' + (src === 'liso' ? 'Você já tem ' + plural(st, 'pronta', 'prontas') + ' (usando o liso)' : 'Pronta em estoque: ' + st) + '</span>' : ''; };
+function pedidosCard() {
+  const P = ordPending(), cache = ordCache();
+  let h = '<section class="card"><div class="inrow" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Pedidos a enviar</h2><button class="btn btn-sm" data-act="ordCfg" data-need="config">Configurar</button></div>';
+  if (!P.on) return h + '<p class="hint">A importação dos pedidos da Nuvemshop está desligada. Em “Configurar” você escolhe a partir de que data os pedidos passam a entrar.</p></section>';
+  h += '<p class="hint" style="margin:6px 0 10px">Desde ' + fmtDate(new Date(D.store.pedidosDesde + 'T00:00:00').getTime()) + (cache.at ? ' · atualizado às ' + fmtTime(cache.at) : ' · ainda não atualizado') + '</p><button class="btn btn-sm" data-act="ordRefresh" style="margin-bottom:10px">Atualizar agora</button>';
+  P.alerts.forEach(a => { h += '<div class="skunote bad" style="margin-bottom:10px">O pedido <strong>' + esc(a.o.n) + '</strong> foi cancelado na Nuvemshop, mas já foi baixado do estoque.<div class="btnrow"><button class="btn btn-sm" data-act="siteView" data-id="' + a.r.id + '">Abrir e cancelar a baixa</button></div></div>'; });
+  if (!P.list.length) return h + '<p class="foot" style="margin:0">Nenhum pedido esperando envio. 🎉</p></section>';
+  return h + '<div class="list" style="margin-top:0">' + P.list.map(o => '<button class="row" data-act="ordOpen" data-n="' + esc(o.n) + '"><div class="mid"><div class="t1">Pedido ' + esc(o.n) + ' · ' + fmtDate(o.ts) + '</div>' +
+    o.itens.map(i => { const m = ordMatch(i); return '<div class="t2">' + i.qtd + 'x ' + esc(i.nome) + (i.variacao ? ' · ' + esc(i.variacao) : '') + (m ? '' : ' <span class="pill warn">não reconhecido</span>') + ' ' + (m && !isLiso(m.p) ? readyPill(m, (m.v.stock || 0) > 0 ? 'pronto' : 'liso').replace('(usando o liso)', '') : '') + '</div>'; }).join('') +
+    '</div><span class="amt">' + brl(o.total) + '</span></button>').join('') + '</div></section>';
+}
+function ordOpen(n) {
+  const o = ordCache().list.find(x => x.n === n); if (!o) return; const lines = [], unm = [];
+  o.itens.forEach(it => { const h = ordMatch(it);
+    if (!h) { unm.push({ k: uid(), key: ordKey(it), sku: it.sku, nome: it.nome, variacao: it.variacao, qty: it.qtd }); return; }
+    const l = isLiso(h.p) ? null : lisoOf(h.p, h.v), ex = !isLiso(h.p) && lines.find(y => y.vid === h.v.id);
+    if (ex) { ex.qty += it.qtd; return; }
+    lines.push({ k: uid(), vid: h.v.id, qty: it.qtd, src: isLiso(h.p) ? 'liso' : l ? ((h.v.stock || 0) > 0 ? 'pronto' : 'liso') : 'pronto', est: '' }); });
+  openSite({ ord: o.n, ts: o.ts, val: o.total, fee: o.taxa, jur: o.juros, frete: o.custoEnvio != null ? o.custoEnvio : o.freteCobrado, freteEst: o.custoEnvio == null && o.freteCobrado != null, lines, unm, envio: o.envio });
+}
+function openOrdCfg() {
+  S.sheet = { type: 'ordcfg' };
+  sheetWrap('Pedidos da Nuvemshop', 'Os pedidos pagos entram como “a enviar”. Nada baixa do estoque até você dar a baixa no envio.',
+    fld('Importar pedidos a partir de', 'o-since', '<input id="o-since" type="date" value="' + esc(D.store.pedidosDesde || '') + '">', 'Deixe em branco para desligar. Só entram pedidos pagos desta data em diante; os que você já lançou à mão continuam como estão.') +
+    fld('Endereço do app de finanças', 'o-url', '<input id="o-url" type="url" autocomplete="off" placeholder="https://financas.….workers.dev" value="' + esc(D.store.pedidosUrl || '') + '">') +
+    fld('Chave de acesso', 'o-key', '<input id="o-key" type="password" autocomplete="off" placeholder="' + (lsGet(PKEY) ? '•••••• (já salva neste aparelho)' : 'Cole a chave aqui') + '">', 'A chave fica guardada só neste aparelho.') +
+    fld('Ou carregar um arquivo de pedidos (teste)', 'o-file', '<input id="o-file" type="file" accept=".json,application/json">'),
+    '<button class="btn btn-primary" data-act="ordCfgSave">Salvar</button><button class="btn" data-act="close">Cancelar</button>');
+}
+function saveOrdCfg() {
+  D.store.pedidosDesde = /^\d{4}-\d{2}-\d{2}$/.test(val('o-since')) ? val('o-since') : ''; D.store.pedidosUrl = val('o-url').trim(); const k = val('o-key').trim(); if (k) { lsSet(PKEY, k); }
+  save(); closeSheet(); render(); toast(D.store.pedidosDesde ? 'Salvo. Importando a partir de ' + fmtDate(new Date(D.store.pedidosDesde + 'T00:00:00').getTime()) + '.' : 'Importação de pedidos desligada.'); if (D.store.pedidosDesde) ordRefresh(false);
+}
 /* custo de cada item da venda do site: do pronto = custo do pronto; do liso = custo do liso + estampa */
 function siteUnitCost(s) { return s ? (s.v.cost || 0) + (isLiso(s.p) ? printCost() : 0) : 0; }
 const siteRecv = r => (r.val || 0) - (r.fee || 0) - (r.jur || 0) - (r.frete || 0);
@@ -824,16 +920,17 @@ function updSiteNet() {
   const el = $('s-net'), sh = S.sheet; if (!el || !sh || sh.type !== 'site') return;
   const v = parseMoney(val('s-val')), recv = v - parseMoney(val('s-fee')) - parseMoney(val('s-jur')) - parseMoney(val('s-frete')), pack = parseMoney(val('s-pack'));
   const cost = sh.lines.reduce((a, ln) => a + ln.qty * siteUnitCost(siteSrcOf(ln)), 0);
-  el.innerHTML = v ? '<section class="card" style="margin:0;padding:10px 14px"><div class="totline"><span>Recebido (valor − taxas − juros − frete)</span><strong>' + brl(recv) + '</strong></div><div class="totline" data-need="costs"><span>Custo dos produtos</span><span>− ' + brl(cost) + '</span></div><div class="totline"><span>Embalagem</span><span>− ' + brl(pack) + '</span></div><div class="totline" data-need="costs"><strong>Líquido</strong><strong>' + brl(recv - cost - pack) + '</strong></div></section>' : '';
+  el.innerHTML = v ? '<section class="card" style="margin:0;padding:10px 14px"><div class="totline"><span>Recebido (valor − taxas − juros − envio)</span><strong>' + brl(recv) + '</strong></div><div class="totline" data-need="costs"><span>Custo dos produtos</span><span>− ' + brl(cost) + '</span></div><div class="totline"><span>Embalagem</span><span>− ' + brl(pack) + '</span></div><div class="totline" data-need="costs"><strong>Líquido</strong><strong>' + brl(recv - cost - pack) + '</strong></div></section>' : '';
 }
-function openSite() {
-  S.sheet = { type: 'site', lines: [] };
-  sheetWrap('Venda do site', 'Dá baixa no liso (vai estampar) ou no pronto',
-    '<div class="two">' + fld('Data', 's-date', '<input id="s-date" type="date" value="' + dayKey(Date.now()) + '">') + fld('Valor do pedido', 's-val', moneyIn('s-val', '')) + '</div>' +
-    '<div class="two">' + fld('Taxas', 's-fee', moneyIn('s-fee', '')) + fld('Juros', 's-jur', moneyIn('s-jur', '')) + '</div>' +
-    '<div class="two">' + fld('Frete (pago por você)', 's-frete', moneyIn('s-frete', '')) + fld('Embalagem', 's-pack', moneyIn('s-pack', fmtIn(SITE_PACK))) + '</div><div id="s-net" style="margin:-4px 0 12px"></div>' +
-    '<div class="field"><label for="wq">Itens do pedido</label><input id="wq" type="text" inputmode="search" autocomplete="off" placeholder="Buscar estampa, liso, cor, tamanho ou SKU"></div><div id="wres"></div><div id="wlines"></div>',
-    '<button class="btn btn-primary" data-act="siteSave">Salvar venda do site</button><button class="btn" data-act="close">Cancelar</button>');
+function openSite(pre) {
+  S.sheet = { type: 'site', lines: pre ? pre.lines : [], unm: pre ? pre.unm : [], ord: pre ? pre.ord : '', linking: '' };
+  const m = v => v ? fmtIn(v) : '';
+  sheetWrap(pre ? 'Pedido ' + pre.ord : 'Venda do site', pre ? 'Confirme de onde sai cada peça e dê a baixa' + (pre.envio ? ' · ' + esc(pre.envio) : '') : 'Dá baixa no liso (vai estampar) ou no pronto',
+    '<div class="two">' + fld('Data', 's-date', '<input id="s-date" type="date" value="' + dayKey(pre ? pre.ts : Date.now()) + '">') + fld('Valor do pedido', 's-val', moneyIn('s-val', pre ? m(pre.val) : '')) + '</div>' +
+    '<div class="two">' + fld('Taxas', 's-fee', moneyIn('s-fee', pre ? m(pre.fee) : '')) + fld('Juros', 's-jur', moneyIn('s-jur', pre ? m(pre.jur) : '')) + '</div>' +
+    '<div class="two">' + fld('Envio (descontado do recebido)', 's-frete', moneyIn('s-frete', pre && pre.frete != null ? m(pre.frete) : ''), pre ? (pre.freteEst ? 'A Nuvemshop não informou o custo do envio: usei o frete cobrado do cliente. Ajuste se o seu custo foi outro.' : pre.frete == null ? 'Não consegui ler o envio deste pedido; preencha para descontar do recebido.' : 'Custo do envio lido da Nuvemshop.') : '') + fld('Embalagem', 's-pack', moneyIn('s-pack', fmtIn(SITE_PACK))) + '</div><div id="s-net" style="margin:-4px 0 12px"></div>' +
+    '<div class="field"><label for="wq">' + (pre ? 'Itens do pedido (toque para ajustar ou adicionar outro)' : 'Itens do pedido') + '</label><input id="wq" type="text" inputmode="search" autocomplete="off" placeholder="Buscar estampa, liso, cor, tamanho ou SKU"></div><div id="wres"></div><div id="wlines"></div>',
+    '<button class="btn btn-primary" data-act="siteSave">' + (pre ? 'Dar baixa e marcar como enviado' : 'Salvar venda do site') + '</button><button class="btn" data-act="close">' + (pre ? 'Voltar' : 'Cancelar') + '</button>');
   renderSiteRes(); renderSiteLines();
 }
 function renderSiteRes() {
@@ -846,15 +943,22 @@ function renderSiteRes() {
 function siteSrcOf(ln) { const x = index().byId.get(ln.vid); if (!x) return null; if (isLiso(x.p) || ln.src === 'liso') return isLiso(x.p) ? x : lisoOf(x.p, x.v); return x; }
 function renderSiteLines() {
   const el = $('wlines'), sh = S.sheet; if (!el || !sh) return; const I = index();
-  if (!sh.lines.length) { el.innerHTML = '<p class="foot">Busque cada item do pedido e toque para adicionar.</p>'; return; }
-  el.innerHTML = '<div class="list" style="margin:0 0 12px">' + sh.lines.map(ln => { const x = I.byId.get(ln.vid); if (!x) return ''; const liso = isLiso(x.p), l = liso ? null : lisoOf(x.p, x.v), s = siteSrcOf(ln);
+  const unm = (sh.unm || []).map(u => '<div class="row" style="flex-wrap:wrap"><div class="mid" style="flex:1 1 100%"><div class="t1">' + u.qty + 'x ' + esc(u.nome) + (u.variacao ? ' · ' + esc(u.variacao) : '') + '</div><div class="t2"><span class="warnt">Não achei esse item no estoque</span> · ' + (u.sku ? 'SKU ' + esc(u.sku) : 'sem SKU (reconheço pelo nome)') + '</div>' + (sh.linking === u.k ? '<div class="t2"><strong>Agora busque o produto acima e toque nele.</strong></div>' : '') + '<div class="btnrow" style="margin-top:6px"><button class="btn btn-sm btn-primary" data-act="ordLink" data-k="' + u.k + '">Ligar a um produto</button><button class="btn btn-sm" data-act="ordSkip" data-k="' + u.k + '">Não baixa estoque</button></div></div></div>').join('');
+  const un = unm ? '<div class="list" style="margin:0 0 12px">' + unm + '</div>' : '';
+  if (!sh.lines.length) { el.innerHTML = un + (unm ? '' : '<p class="foot">Busque cada item do pedido e toque para adicionar.</p>'); updSiteNet(); return; }
+  el.innerHTML = un + '<div class="list" style="margin:0 0 12px">' + sh.lines.map(ln => { const x = I.byId.get(ln.vid); if (!x) return ''; const liso = isLiso(x.p), l = liso ? null : lisoOf(x.p, x.v), s = siteSrcOf(ln);
     const seg = liso ? '<input data-west="' + ln.k + '" maxlength="60" autocomplete="off" placeholder="Estampa (opcional)" value="' + esc(ln.est || '') + '" style="margin-top:6px">' :
       l ? '<div class="seg" role="group" aria-label="De onde sai" style="margin-top:6px"><button data-act="siteSrc" data-k="' + ln.k + '" data-v="liso" aria-pressed="' + (ln.src === 'liso') + '">Do liso</button><button data-act="siteSrc" data-k="' + ln.k + '" data-v="pronto" aria-pressed="' + (ln.src !== 'liso') + '">Do pronto</button></div>' : '<div class="t2">Sai do pronto (sem peça lisa ligada)</div>';
-    const st = s ? (s.v.stock || 0) : 0;
-    return '<div class="row" style="flex-wrap:wrap"><div class="mid" style="flex:1 1 60%"><div class="t1">' + esc(vname(x.p, x.v)) + '</div><div class="t2">' + (s ? 'baixa em: ' + esc(vname(s.p, s.v)) + ' · tem ' + st + (ln.qty > st ? ' <span class="warnt">· vai ficar negativo</span>' : '') : '') + '</div>' + seg + '</div><div class="stepper"><button data-act="sdec" data-k="' + ln.k + '" aria-label="Menos uma">−</button><span>' + ln.qty + '</span><button data-act="sinc" data-k="' + ln.k + '" aria-label="Mais uma">+</button></div></div>'; }).join('') + '</div>'; updSiteNet();
+    const st = s ? (s.v.stock || 0) : 0, rp = readyPill(x, ln.src);
+    return '<div class="row" style="flex-wrap:wrap"><div class="mid" style="flex:1 1 60%"><div class="t1">' + esc(vname(x.p, x.v)) + '</div>' + (rp ? '<div class="t2">' + rp + '</div>' : '') + '<div class="t2">' + (s ? 'baixa em: ' + esc(vname(s.p, s.v)) + ' · tem ' + st + (ln.qty > st ? ' <span class="warnt">· vai ficar negativo</span>' : '') : '') + '</div>' + seg + '</div><div class="stepper"><button data-act="sdec" data-k="' + ln.k + '" aria-label="Menos uma">−</button><span>' + ln.qty + '</span><button data-act="sinc" data-k="' + ln.k + '" aria-label="Mais uma">+</button></div></div>'; }).join('') + '</div>'; updSiteNet();
 }
 function siteAdd(vid) {
   const sh = S.sheet; if (!sh || sh.type !== 'site') return; const x = index().byId.get(vid); if (!x) return;
+  if (sh.linking) { const u = (sh.unm || []).find(y => y.k === sh.linking); sh.linking = ''; if (u) {
+    sh.unm = sh.unm.filter(y => y !== u); if (u.key) { D.store.skuMap = D.store.skuMap || {}; D.store.skuMap[u.key] = vid; save(); }
+    const l0 = isLiso(x.p) ? null : lisoOf(x.p, x.v), ex = !isLiso(x.p) && sh.lines.find(y => y.vid === vid);
+    if (ex) ex.qty += u.qty; else sh.lines.push({ k: uid(), vid, qty: u.qty, src: isLiso(x.p) ? 'liso' : l0 ? ((x.v.stock || 0) > 0 ? 'pronto' : 'liso') : 'pronto', est: '' });
+    const q0 = $('wq'); if (q0) q0.value = ''; renderSiteRes(); renderSiteLines(); toast('Ligado. Nas próximas vezes esse SKU já é reconhecido.'); return; } }
   const l = isLiso(x.p) ? null : lisoOf(x.p, x.v);
   let ln = !isLiso(x.p) && sh.lines.find(y => y.vid === vid);
   if (ln) ln.qty++; else sh.lines.push({ k: uid(), vid, qty: 1, src: isLiso(x.p) ? 'liso' : l ? ((x.v.stock || 0) > 0 ? 'pronto' : 'liso') : 'pronto', est: '' });
@@ -862,10 +966,13 @@ function siteAdd(vid) {
 }
 function siteStep(k, d) { const sh = S.sheet; if (!sh || sh.type !== 'site') return; const ln = sh.lines.find(y => y.k === k); if (!ln) return; ln.qty += d; if (ln.qty <= 0) sh.lines = sh.lines.filter(y => y !== ln); renderSiteLines(); }
 function siteSave() {
-  const sh = S.sheet; if (!sh || sh.type !== 'site') return; const L = sh.lines.filter(x => x.qty > 0); if (!L.length) { toast('Adicione pelo menos um item.'); return; }
+  const sh = S.sheet; if (!sh || sh.type !== 'site') return;
+  if (sh.unm && sh.unm.length) { toast('Ligue os itens não reconhecidos a um produto ou marque “Não baixa estoque”.'); return; }
+  const L = sh.lines.filter(x => x.qty > 0); if (!L.length) { toast('Adicione pelo menos um item.'); return; }
   const I = index(), ds = val('s-date'), now = new Date(); let ts = Date.now();
   if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) { const [y, m, d] = ds.split('-').map(Number); ts = new Date(y, m - 1, d, now.getHours(), now.getMinutes()).getTime(); }
-  const id = uid(), ord = '', fee = parseMoney(val('s-fee')), jur = parseMoney(val('s-jur')), frete = parseMoney(val('s-frete')), vv = parseMoney(val('s-val')), rec = { id, ch: 'site', status: 'site', items: [], sn: D.site.reduce((a, r) => Math.max(a, r.sn || 0), 0) + 1, ts, ord, cust: '', val: vv, fee, jur, frete, pack: parseMoney(val('s-pack')), cost: 0, lines: [] };
+  if (sh.unm && sh.unm.length) { toast('Ligue os itens não reconhecidos a um produto ou marque “Não baixa estoque”.'); return; }
+  const id = uid(), ord = sh.ord || '', fee = parseMoney(val('s-fee')), jur = parseMoney(val('s-jur')), frete = parseMoney(val('s-frete')), vv = parseMoney(val('s-val')), rec = { id, ch: 'site', status: 'site', items: [], sn: D.site.reduce((a, r) => Math.max(a, r.sn || 0), 0) + 1, ts, ord, cust: '', val: vv, fee, jur, frete, pack: parseMoney(val('s-pack')), cost: 0, lines: [] };
   for (const ln of L) { const x = I.byId.get(ln.vid), s = siteSrcOf(ln); if (!x || !s) { toast('Escolha de onde sai: ' + (x ? vname(x.p, x.v) : 'item') + '.'); return; } }
   L.forEach(ln => { const x = I.byId.get(ln.vid), s = siteSrcOf(ln), src = isLiso(s.p) ? 'liso' : 'pronto';
     moveStock(s.v, -ln.qty, 'site', (ord ? 'Pedido ' + ord : 'Venda do site') + (src === 'liso' && !isLiso(x.p) ? ' · ' + vname(x.p, x.v) : ln.est ? ' · ' + ln.est : ''), id);
@@ -875,7 +982,7 @@ function siteSave() {
 }
 function openSiteView(id) {
   const r = D.site.find(x => x.id === id); if (!r) return; S.sheet = { type: 'siteview', id };
-  const money = r.val ? '<section class="card" style="margin:0 0 12px;padding:12px 14px"><div class="totline"><span>Valor do pedido</span><span>' + brl(r.val) + '</span></div>' + (r.fee ? '<div class="totline"><span>Taxas</span><span>− ' + brl(r.fee) + '</span></div>' : '') + (r.jur ? '<div class="totline"><span>Juros</span><span>− ' + brl(r.jur) + '</span></div>' : '') + (r.frete ? '<div class="totline"><span>Frete</span><span>− ' + brl(r.frete) + '</span></div>' : '') + '<div class="totline"><strong>Recebido</strong><strong>' + brl(siteRecv(r)) + '</strong></div><div class="totline" data-need="costs"><span>Custo dos produtos</span><span>− ' + brl(siteCostOf(r)) + '</span></div>' + (r.pack ? '<div class="totline"><span>Embalagem</span><span>− ' + brl(r.pack) + '</span></div>' : '') + '<div class="totline" data-need="costs"><strong>Líquido final</strong><strong>' + brl(siteNet(r)) + '</strong></div></section>' : '';
+  const money = r.val ? '<section class="card" style="margin:0 0 12px;padding:12px 14px"><div class="totline"><span>Valor do pedido</span><span>' + brl(r.val) + '</span></div>' + (r.fee ? '<div class="totline"><span>Taxas</span><span>− ' + brl(r.fee) + '</span></div>' : '') + (r.jur ? '<div class="totline"><span>Juros</span><span>− ' + brl(r.jur) + '</span></div>' : '') + (r.frete ? '<div class="totline"><span>Envio</span><span>− ' + brl(r.frete) + '</span></div>' : '') + '<div class="totline"><strong>Recebido</strong><strong>' + brl(siteRecv(r)) + '</strong></div><div class="totline" data-need="costs"><span>Custo dos produtos</span><span>− ' + brl(siteCostOf(r)) + '</span></div>' + (r.pack ? '<div class="totline"><span>Embalagem</span><span>− ' + brl(r.pack) + '</span></div>' : '') + '<div class="totline" data-need="costs"><strong>Líquido final</strong><strong>' + brl(siteNet(r)) + '</strong></div></section>' : '';
   sheetWrap(r.ord ? 'Pedido ' + r.ord : 'Venda do site nº ' + r.sn, fmtDate(r.ts) + (r.cust ? ' · ' + esc(r.cust) : '') + (r.canc ? ' · CANCELADA' : ''),
     money + '<div class="list" style="margin-top:0">' + r.lines.map(l => '<div class="row"><div class="mid"><div class="t1">' + l.qty + 'x ' + esc(l.name) + (l.label ? ' · ' + esc(l.label) : '') + '</div><div class="t2">' + (l.src === 'liso' ? 'do liso: ' : 'do pronto: ') + esc(l.sname || '') + (l.est ? ' · estampa ' + esc(l.est) : '') + '</div></div></div>').join('') + '</div>',
     (!r.canc ? armBtn('siteCancel', 'Cancelar e devolver ao estoque') : '') + '<button class="btn" data-act="close">Fechar</button>');
@@ -1133,29 +1240,81 @@ function homeHtml() {
   return '<h2 class="tabtitle">O que você quer abrir?</h2><div class="modes">' +
     card('estoque', IC.stock, 'Estoque', (can('costs') ? brl(sv.lv + sv.pv + sv.iv) + ' em estoque (custo) · ' : '') + plural(sv.lp, 'peça lisa', 'peças lisas') + ' · ' + plural(sv.pp, 'pronta', 'prontas')) +
     card('pdv', IC.cart, 'PDV · Eventos', ce ? 'Evento aberto: ' + esc(evLabel(ce)) : 'Caixa, produtos prontos e vendas dos eventos') +
-    card('site', IC.rcpt, 'Venda do site', 'Lançar pedido e dar baixa no liso ou no pronto' + (sm ? ' · ' + plural(sm, 'pedido', 'pedidos') + ' este mês' : '')) +
+    card('site', IC.rcpt, 'Venda do site', (() => { const pe = ordPending().list.length; return (pe ? plural(pe, 'pedido a enviar', 'pedidos a enviar') : 'Pedidos do site e baixa no liso ou no pronto') + (sm ? ' · ' + plural(sm, 'enviado', 'enviados') + ' este mês' : ''); })()) +
     '</div>' + (modeOk('pdv') && tabAllowed('mais') ? '<div class="btnrow" style="justify-content:center;margin-top:18px"><button class="linkbtn" data-act="goconfig">Configurações, eventos, pessoas e backup</button></div>' : '');
 }
 function modeBar() { return S.mode && modesOk().length > 1 ? '<div class="modebar"><button class="linkbtn" data-act="home">‹ Início</button><span>' + MODES[S.mode] + '</span></div>' : ''; }
 
 /* estoque geral: lisos e prontos, com valor a preço de custo */
 function estoqueGeral() {
+  if (S.resumo) return resumoGeral();
   const sv = stockVal(), ek = S.ek || 'tudo', cs = can('costs');
-  const inK = p => ek === 'tudo' || (ek === 'liso' ? isLiso(p) : ek === 'ins' ? isIns(p) : isPronto(p));
   let h = '<h2 class="tabtitle">Estoque</h2>';
+  h += '<div class="pbar" style="margin-top:6px"><input id="gq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar produto, cor, tamanho ou SKU" value="' + esc(S.qs.geral || '') + '" aria-label="Buscar no estoque"></div>';
+  h += '<div class="pbar"><div class="chips" role="group" aria-label="Mostrar"><button class="chip" data-act="ek" data-v="tudo" aria-pressed="' + (ek === 'tudo') + '">Tudo</button><button class="chip" data-act="ek" data-v="liso" aria-pressed="' + (ek === 'liso') + '">Lisos</button><button class="chip" data-act="ek" data-v="pronto" aria-pressed="' + (ek === 'pronto') + '">Prontos</button><button class="chip" data-act="ek" data-v="ins" aria-pressed="' + (ek === 'ins') + '">Insumos</button></div></div>';
+  h += '<div class="pbar"><div class="two"><button class="btn btn-primary" data-act="addMenu">+ Adicionar</button><button class="btn" data-act="resumo">Resumo e histórico</button></div>' +
+    '<p class="foot" style="margin:8px 0 0">' + plural(sv.lp, 'peça lisa', 'peças lisas') + ' · ' + plural(sv.pp, 'pronta', 'prontas') + (cs ? ' · ' + brl(sv.lv + sv.pv + sv.iv) + ' a preço de custo' : '') + '</p></div>';
+  h += '<div id="glist">' + geralRows() + '</div>';
+  return h;
+}
+/* tela de resumo: valores, gráfico, compras/produção e custo da estampa (saiu da frente da lista) */
+function resumoGeral() {
+  const sv = stockVal(), cs = can('costs');
+  let h = '<button class="linkbtn" data-act="resumoBack">‹ Voltar ao estoque</button><h2 class="tabtitle" style="margin-top:6px">Resumo do estoque</h2>';
   h += '<section class="card valcard" data-need="costs"><span class="k">Valor em estoque (preço de custo)</span><span class="kv big">' + brl(sv.lv + sv.pv + sv.iv) + '</span><span class="foot" style="margin:2px 0 0">' + plural(sv.lp + sv.pp, 'peça', 'peças') + (sv.ni ? ' + insumos' : '') + ' no total</span>' +
     '<div class="kpis" style="margin-top:14px"><div><span class="k">Lisos (em branco)</span><span class="kv">' + brl(sv.lv) + '</span><span class="foot" style="margin:0">' + plural(sv.lp, 'peça', 'peças') + '</span></div><div><span class="k">Prontos (estampados)</span><span class="kv">' + brl(sv.pv) + '</span><span class="foot" style="margin:0">' + plural(sv.pp, 'peça', 'peças') + '</span></div></div>' +
     (sv.ni || insList().length ? '<div class="kpis" style="margin-top:10px"><div><span class="k">Insumos (tecido, punho…)</span><span class="kv">' + brl(sv.iv) + '</span><span class="foot" style="margin:0">' + plural(insList().length, 'insumo', 'insumos') + '</span></div><div></div></div>' : '') +
     (sv.nc ? '<p class="foot warnt">' + plural(sv.nc, 'variação com estoque está', 'variações com estoque estão') + ' sem custo cadastrado e não entram no valor. Cadastre o custo na variação.</p>' : '') + '</section>';
   if (!cs) h += '<div class="kpis"><div><span class="k">Peças lisas</span><span class="kv">' + sv.lp + '</span></div><div><span class="k">Peças prontas</span><span class="kv">' + sv.pp + '</span></div></div>';
-  h += '<div class="pbar"><div class="chips" role="group" aria-label="Mostrar"><button class="chip" data-act="ek" data-v="tudo" aria-pressed="' + (ek === 'tudo') + '">Tudo</button><button class="chip" data-act="ek" data-v="liso" aria-pressed="' + (ek === 'liso') + '">Lisos</button><button class="chip" data-act="ek" data-v="pronto" aria-pressed="' + (ek === 'pronto') + '">Prontos</button><button class="chip" data-act="ek" data-v="ins" aria-pressed="' + (ek === 'ins') + '">Insumos</button></div></div>';
-  const byP = D.products.filter(inK).map(p => ({ p, val: isIns(p) ? insVal(p.variants[0]) : p.variants.reduce((a, v) => a + Math.max(v.stock || 0, 0) * (v.cost || 0), 0) })).filter(x => x.val > 0).sort((a, b) => b.val - a.val);
+  const byP = D.products.map(p => ({ p, val: isIns(p) ? insVal(p.variants[0]) : p.variants.reduce((a, v) => a + Math.max(v.stock || 0, 0) * (v.cost || 0), 0) })).filter(x => x.val > 0).sort((a, b) => b.val - a.val);
   if (cs && byP.length) { const mx = byP[0].val; h += '<section class="card" data-need="costs"><h2>Onde está o valor</h2><p class="hint">Valor a preço de custo por produto' + (byP.length > 8 ? ' (os 8 maiores)' : '') + '.</p>' + byP.slice(0, 8).map(x => '<div class="brow"><div class="tp"><span style="min-width:0;overflow-wrap:anywhere">' + (isLiso(x.p) ? 'Liso · ' : isIns(x.p) ? 'Insumo · ' : '') + esc(x.p.name) + '</span><span class="vl">' + brl(x.val) + '</span></div><div class="track"><div class="fill" style="width:' + Math.max(2, Math.round(x.val / mx * 100)) + '%"></div></div></div>').join('') + '</section>'; }
-  h += '<div class="pbar"><div class="sect" style="margin:0">Entrada de lisos</div><div class="two"><button class="btn btn-primary" data-act="lotNew">Lote de produção</button><button class="btn" data-act="buyLiso">Comprar lisos</button></div><div class="two"><button class="btn" data-act="buyIns" data-id="">Comprar insumo</button><button class="btn" data-act="print">Estampar</button></div>' +
-    '<div class="sect" style="margin:4px 0 0">Cadastros</div><div class="two"><button class="btn" data-act="newLiso">Novo liso</button><button class="btn" data-act="newProduct">Novo pronto</button></div><button class="btn" data-act="scanIn">' + IC.cam + 'Dar entrada pelo QR</button></div>' + lotsCard() + printCostCard();
-  h += '<div class="pbar" style="margin-top:12px"><input id="gq" type="text" inputmode="search" autocomplete="off" placeholder="Buscar produto, cor, tamanho ou SKU" value="' + esc(S.qs.geral || '') + '" aria-label="Buscar no estoque"></div><div id="glist">' + geralRows() + '</div>';
-  return h;
+  return h + lotsCard() + printCostCard();
 }
+/* "O que aconteceu?": um só lugar para tudo que coloca ou cadastra peça */
+function openAddMenu() {
+  S.sheet = { type: 'addmenu' };
+  const it = (act, t, sub, id) => '<button class="row" data-act="' + act + '"' + (id != null ? ' data-id="' + id + '"' : '') + '><div class="mid"><div class="t1">' + t + '</div><div class="t2">' + sub + '</div></div>' + IC.right + '</button>';
+  sheetWrap('O que aconteceu?', '', '<div class="list" style="margin:0 0 12px">' +
+    it('scanIn', 'Peças ficaram prontas (QR Code)', 'Leia o QR da etiqueta: entra no pronto e sai do liso') +
+    it('print', 'Estampei peças (sem QR)', 'Escolho os produtos e as quantidades; baixa do liso') +
+    it('lotNew', 'Produzi um lote', 'Usei insumos e saíram peças lisas') +
+    it('buyLiso', 'Comprei peças lisas', 'Entram no estoque de lisos com o valor pago') +
+    it('buyIns', 'Comprei insumo', 'Tecido, punho, ribana, linha…', '') +
+    it('regScan', 'Cadastrar peça nova (QR Code)', 'Cor e tamanho vêm do código; se o produto já existe, vira variação') +
+    it('newProduct', 'Cadastrar pronto sem QR', 'Preencho o formulário à mão') +
+    it('newLiso', 'Cadastrar liso novo', 'Peça em branco: nome, cores e tamanhos') + '</div>',
+    '<button class="btn" data-act="close">Fechar</button>');
+}
+/* lê modelo, cor e tamanho do SKU e monta o nome da variação (ex.: Camiseta Preto GG) */
+const MODEL_NAME = { moletom: 'Moletom', babylook: 'Baby Look', camiseta: 'Camiseta' };
+const COLOR_NAME = { preto: 'Preto', branco: 'Branco', offwhite: 'Off White', marsala: 'Marsala' };
+function labelFromSku(sku) { const a = skuAttrs(sku); return a ? MODEL_NAME[a.m] + ' ' + COLOR_NAME[a.c] + ' ' + a.s : ''; }
+function regFromCode(raw) {
+  const sku = String(raw || '').trim().slice(0, 60); if (!sku) return;
+  const h = index().bySku.get(norm(sku));
+  if (h) { openAdjust(h.v.id, 'in', h.p.id); toast('Esse QR Code já está cadastrado: ' + vname(h.p, h.v) + '. Informe a entrada.'); return; }
+  const f = skuFamily(sku), lab = labelFromSku(sku);
+  if (f) { openVariant(f.p.id, null, sku, { label: lab }); toast('Já existe o produto ' + f.p.name + '. Confira e salve como nova variação.'); return; }
+  openNewProduct(sku); if (lab && $('v-label')) $('v-label').value = lab;
+  toast(lab ? 'Preenchi a variação pelo SKU: ' + lab + '. Falta o nome do produto.' : 'Produto novo. Preencha o nome e o resto.');
+}
+/* escolher de qual liso a peça saiu, quando o app não achou sozinho */
+function openPickLiso(vid) {
+  const h = index().byId.get(vid); if (!h) return; S.sheet = { type: 'pickliso', vid };
+  sheetWrap('De qual liso saiu?', esc(vname(h.p, h.v)), fld('Buscar liso', 'lq', '<input id="lq" type="text" inputmode="search" autocomplete="off" value="' + esc(labelFromSku(h.v.sku)) + '">') + '<div id="lres"></div>',
+    '<button class="btn" data-act="pickLisoSkip">Sem liso (só soma no pronto)</button>');
+  renderLisoRes(); setTimeout(() => { const e = $('lq'); if (e) e.focus(); }, 30);
+}
+function renderLisoRes() {
+  const el = $('lres'); if (!el) return; const q = val('lq'), out = [];
+  D.products.forEach(p => { if (!isLiso(p)) return; p.variants.forEach(v => { if (out.length < 20 && matchV(p, v, q)) out.push({ p, v }); }); });
+  el.innerHTML = out.length ? '<div class="list" style="margin:0 0 12px">' + out.map(x => '<button class="row" data-act="pickLisoGo" data-lvid="' + x.v.id + '"><div class="mid"><div class="t1">' + esc(vname(x.p, x.v)) + '</div><div class="t2">' + (x.v.stock || 0) + ' un. no liso</div></div></button>').join('') + '</div>' : '<p class="foot">Nenhum liso encontrado. Mude a busca.</p>';
+}
+function pickLisoGo(lvid) {
+  const sh = S.sheet, h = sh && index().byId.get(sh.vid), l = index().byId.get(lvid); if (!h || !l) return;
+  h.v.bvid = lvid; moveStock(l.v, -1, 'estampa', 'Entrada de ' + vname(h.p, h.v), ''); save(); closeSheet(); render(); openScan('in'); toast('Saiu do liso ' + vname(l.p, l.v) + '. Esse liso ficou ligado à peça.');
+}
+function pickLisoSkip() { const sh = S.sheet, h = sh && index().byId.get(sh.vid); if (h) { h.v.bvid = 'none'; save(); } closeSheet(); render(); openScan('in'); }
 function geralRows() {
   const ek = S.ek || 'tudo', q = S.qs.geral || '', cs = can('costs'), use = lisoUse(), hasL = D.products.some(isLiso); let n = 0, total = 0, h = '';
   const rk = p => isIns(p) ? 0 : isLiso(p) ? 1 : 2;
@@ -1204,7 +1363,7 @@ function vendas() {
   h += '<div class="kpis" data-need="costs"><div><span class="k">Custo dos produtos</span><span class="kv">' + brl(costT) + '</span></div><div><span class="k">Taxas da maquininha</span><span class="kv">' + brl(feeT) + '</span></div></div>';
   h += '<div class="kpis big" data-need="costs"><div><span class="k">Lucro (vendas − custo − taxas)</span><span class="kv">' + brl(profT) + '</span></div><div><span class="k">Margem</span><span class="kv">' + (tot > 0 ? (profT / tot * 100).toFixed(1).replace('.', ',') + '%' : '—') + '</span></div></div>';
   if (S.evf && S.evf !== 'none') {
-    const evs = evList().filter(e => S.evf.indexOf('ev:') === 0 ? e.id === S.evf.slice(3) : norm(e.name) === S.evf.slice(3));
+    const evs = evsOf(S.evf);
     const rows = evs.map(e => { const sl = ok.filter(x => x.ev && x.ev.id === e.id), tt = sl.reduce((a, x) => a + x.total, 0), cc = sl.map(saleCalc), pr = tt - cc.reduce((a, x) => a + x.cost + x.fee, 0), ec = evCost(e, tt), ex = evExtra(e); return { e, n: sl.length, tt, ec, ex, ch: ec - ex, fin: pr - ec }; }).sort((a, b) => (b.e.start || 0) - (a.e.start || 0));
     const sum = k => rows.reduce((a, r) => a + r[k], 0);
     h += '<div class="kpis" data-need="costs"><div><span class="k">Cobrado pelo evento (fixo + %)</span><span class="kv">' + brl(sum('ch')) + '</span></div><div><span class="k">Custos extras</span><span class="kv">' + brl(sum('ex')) + '</span></div></div>';
@@ -1283,7 +1442,7 @@ function closeSheet() { S.sheet = null; $('sheet').innerHTML = ''; guardLater();
 /* ---------- botão voltar do celular: fecha a janela aberta em vez de sair do app ---------- */
 const NAV = { ign: 0, t: 0 };
 const homeTab = () => ['caixa', 'produtos', 'estoque', 'vendas', 'mais'].find(tabAllowed) || 'caixa';
-const atRoot = () => !sc.on && !S.sheet && (S.gate || (!S.mode || modesOk().length === 1) && (S.mode !== 'pdv' || S.tab === homeTab()));
+const atRoot = () => !sc.on && !S.sheet && !S.resumo && (S.gate || (!S.mode || modesOk().length === 1) && (S.mode !== 'pdv' || S.tab === homeTab()));
 const guarded = () => !!(history.state && history.state.pdv);
 function guardLater() { clearTimeout(NAV.t); NAV.t = setTimeout(syncGuard, 0); }
 function syncGuard() {
@@ -1305,6 +1464,7 @@ function goBack() {
     closeSheet(); render(); return true;
   }
   if (S.gate) return false;
+  if (S.resumo) { S.resumo = false; render(); window.scrollTo(0, 0); return true; }
   if (S.mode === 'pdv' && S.tab !== homeTab()) { S.tab = homeTab(); S.lim = 60; render(); window.scrollTo(0, 0); return true; }
   if (S.mode && modesOk().length > 1) { S.mode = ''; S.lim = 60; render(); window.scrollTo(0, 0); return true; }
   return false;
@@ -1329,6 +1489,7 @@ function pickList(p, q) {
 }
 function openPick(pid) {
   const p = D.products.find(x => x.id === pid); if (!p) return;
+  if (p.variants.length === 1) { const v = p.variants[0], q = addCart(v.id, 1); renderBar(); refreshList(); toast('Adicionado · ' + vname(p, v) + ' · ' + q + ' no carrinho'); return; }
   S.sheet = { type: 'pick', pid };
   sheetWrap(p.name, plural(p.variants.length, 'variação', 'variações') + ' · toque em + para adicionar ao carrinho',
     (p.variants.length > 8 ? '<div class="field"><input id="vq" type="text" inputmode="search" autocomplete="off" placeholder="Filtrar variação ou SKU" aria-label="Filtrar variações"></div>' : '') + '<div id="vlist">' + pickList(p, '') + '</div>',
@@ -1347,21 +1508,25 @@ function openCart() { S.sheet = { type: 'cart' }; renderCart(); }
 function renderCart() {
   collectCart(); const L = cartLines(), t = totals(), c = S.cart;
   if (!L.length) { closeSheet(); renderBar(); return; }
-  const lines = L.map(({ l, p, v }) => '<div class="cline"><div class="t1">' + esc(p.name) + '</div><div class="t2">' + esc(v.label || 'Única') + ' · ' + esc(v.sku || 'sem SKU') + (l.qty > (v.stock || 0) ? ' · <span class="warnt">estoque do sistema: ' + (v.stock || 0) + '</span>' : '') + '</div><div class="ctl"><div class="stepper"><button data-act="cdec" data-vid="' + v.id + '" aria-label="Tirar uma unidade">−</button><span>' + l.qty + '</span><button data-act="cinc" data-vid="' + v.id + '" aria-label="Adicionar uma unidade">+</button></div><span class="x">×</span><input data-lp="' + v.id + '"' + (can('discount') ? '' : ' readonly') + ' inputmode="decimal" value="' + fmtIn(l.price) + '" aria-label="Preço unitário"><span class="lt" data-lt="' + v.id + '">' + brl(l.qty * l.price) + '</span></div></div>').join('');
+  const lines = L.map(({ l, p, v }) => '<div class="cline"><div class="clhead"><div><div class="t1">' + esc(p.name) + '</div><div class="t2">' + esc(v.label || 'Única') + ' · ' + esc(v.sku || 'sem SKU') + (l.qty > (v.stock || 0) ? ' · <span class="warnt">estoque do sistema: ' + (v.stock || 0) + '</span>' : '') + '</div></div><button class="trash" data-act="cdel" data-vid="' + v.id + '" aria-label="Tirar do carrinho">' + IC.trash + '</button></div><div class="ctl"><div class="stepper"><button data-act="cdec" data-vid="' + v.id + '" aria-label="Tirar uma unidade">−</button><span>' + l.qty + '</span><button data-act="cinc" data-vid="' + v.id + '" aria-label="Adicionar mais uma">+</button></div><span class="x">×</span><input data-lp="' + v.id + '"' + (can('discount') ? '' : ' readonly') + ' inputmode="decimal" value="' + fmtIn(l.price) + '" aria-label="Preço unitário"><span class="lt" data-lt="' + v.id + '">' + brl(l.qty * l.price) + '</span></div></div>').join('');
   const body = '<div class="list" style="margin-top:0">' + lines + '</div>' +
-    '<div style="margin-top:14px" data-need="discount"><div class="seg" role="group" aria-label="Tipo de desconto" style="margin-bottom:8px"><button data-act="dtype" data-v="val" aria-pressed="' + (c.dtype === 'val') + '">Desconto em R$</button><button data-act="dtype" data-v="pct" aria-pressed="' + (c.dtype === 'pct') + '">Desconto em %</button></div><input id="c-disc" inputmode="decimal" autocomplete="off" placeholder="' + (c.dtype === 'pct' ? 'Ex.: 10' : 'Ex.: 5,00') + '" value="' + esc(c.disc) + '" aria-label="Desconto"></div>' +
-    '<div style="margin:14px 0"><div class="totline"><span>Subtotal</span><span id="c-sub">' + brl(t.sub) + '</span></div><div class="totline"><span>Desconto</span><span id="c-dv">− ' + brl(t.disc) + '</span></div><div class="totline grand"><span>Total</span><span id="c-total">' + brl(t.total) + '</span></div></div>' +
-    '<div class="field"><label>Forma de pagamento</label><div class="chips">' + Object.keys(PAY).map(k => '<button class="chip" data-act="pay" data-v="' + k + '" aria-pressed="' + (c.pay === k) + '">' + PAY[k] + '</button>').join('') + '</div></div>' +
-    (c.pay === 'credito' ? '<div class="field"><label>Parcelas</label><div class="seg" role="group" aria-label="Parcelas">' + [1, 2, 3].map(n => '<button data-act="inst" data-v="' + n + '" aria-pressed="' + ((c.inst || 1) === n) + '">' + n + 'x</button>').join('') + '</div></div>' : '') +
-    '<div class="hint" id="c-info"></div>' +
-    (c.pay === 'dinheiro' ? fld('Valor recebido (opcional)', 'c-recv', moneyIn('c-recv', c.recv), '<span id="c-chg"></span>') : '') +
-    fld('Cliente (opcional)', 'c-cust', '<input id="c-cust" maxlength="60" autocomplete="off" value="' + esc(c.cust) + '">') + fld('Observação (opcional)', 'c-note', '<input id="c-note" maxlength="120" autocomplete="off" value="' + esc(c.note) + '">');
-  sheetWrap('Carrinho', plural(t.q, 'item', 'itens'), body, '<button class="btn btn-primary btn-big" data-act="finish">Finalizar venda</button><button class="btn" data-act="clearCart">Esvaziar carrinho</button><button class="btn" data-act="close">Continuar vendendo</button>');
+    '<div style="margin:14px 0 8px"><div class="totline"><span>Subtotal</span><span id="c-sub">' + brl(t.sub) + '</span></div><div class="totline"><span>Desconto</span><span id="c-dv">− ' + brl(t.disc) + '</span></div></div>' +
+    '<details class="more"><summary>Mais opções (desconto, dinheiro, observação)</summary>' +
+    '<div data-need="discount"><div class="seg" role="group" aria-label="Tipo de desconto" style="margin-bottom:8px"><button data-act="dtype" data-v="val" aria-pressed="' + (c.dtype === 'val') + '">Desconto em R$</button><button data-act="dtype" data-v="pct" aria-pressed="' + (c.dtype === 'pct') + '">Desconto em %</button></div><div class="field"><input id="c-disc" inputmode="decimal" autocomplete="off" placeholder="' + (c.dtype === 'pct' ? 'Ex.: 10' : 'Ex.: 5,00') + '" value="' + esc(c.disc) + '" aria-label="Desconto"></div></div>' +
+    fld('Valor recebido (só se for dinheiro)', 'c-recv', moneyIn('c-recv', c.recv), '<span id="c-chg"></span>') +
+    fld('Observação', 'c-note', '<input id="c-note" maxlength="120" autocomplete="off" value="' + esc(c.note) + '">') +
+    '<div class="actions"><button class="btn" data-act="payfin" data-v="outro">Finalizar como “Outro”</button><button class="btn" data-act="clearCart">Esvaziar carrinho</button></div></details>';
+  const foot = '<div class="payhead"><span>Total · ' + plural(t.q, 'item', 'itens') + '</span><strong id="c-ftotal">' + brl(t.total) + '</strong></div>' +
+    '<div class="payrow"><button class="btn btn-primary" data-act="payfin" data-v="pix">Pix</button><button class="btn btn-primary" data-act="payfin" data-v="debito">Débito</button><button class="btn btn-primary" data-act="payfin" data-v="dinheiro">Dinheiro</button></div>' +
+    '<div class="payrow"><span class="paylab">Crédito</span>' + [1, 2, 3].map(n => '<button class="btn" data-act="payfin" data-v="credito" data-n="' + n + '">' + n + 'x</button>').join('') + '</div>' +
+    '<button class="btn" data-act="close">Continuar vendendo</button>';
+  sheetWrap('Carrinho', plural(t.q, 'item', 'itens') + ' · toque na forma de pagamento para finalizar', body, foot);
+  const a = document.querySelector('.sheet .actions'); if (a) a.classList.add('cartfoot');
   updateCartTotals(); renderBar();
 }
 function updateCartTotals() {
   const c = S.cart, t = totals();
-  if ($('c-sub')) $('c-sub').textContent = brl(t.sub); if ($('c-dv')) $('c-dv').textContent = '− ' + brl(t.disc); if ($('c-total')) $('c-total').textContent = brl(t.total);
+  if ($('c-sub')) $('c-sub').textContent = brl(t.sub); if ($('c-dv')) $('c-dv').textContent = '− ' + brl(t.disc); if ($('c-ftotal')) $('c-ftotal').textContent = brl(t.total);
   const inf = $('c-info'); if (inf) { const n = c.pay === 'credito' ? (c.inst >= 1 && c.inst <= 3 ? c.inst : 1) : 0, bp = feeBp(c.pay, n), fee = Math.round(t.total * bp / 10000); inf.textContent = (n > 1 ? n + 'x de ' + brl(Math.round(t.total / n)) + '. ' : '') + (bp ? 'Taxa da maquininha (' + fmtPct(bp) + '%): ' + brl(fee) + ' · você recebe ' + brl(t.total - fee) + '.' : ''); }
   const chg = $('c-chg'); if (chg) { const r = parseMoney(val('c-recv')); chg.textContent = r ? (r >= t.total ? 'Troco: ' + brl(r - t.total) : 'Faltam ' + brl(t.total - r)) : ''; }
   document.querySelectorAll('[data-lt]').forEach(el => { const l = c.items.find(x => x.vid === el.dataset.lt); if (l) el.textContent = brl(l.qty * l.price); });
@@ -1373,9 +1538,8 @@ function openSale(id, justDone) {
   const s = D.sales.find(x => x.id === id); if (!s) return; S.sheet = { type: 'sale', id };
   const items = '<div class="list" style="margin-top:0">' + s.items.map(i => '<div class="row"><div class="mid"><div class="t1">' + i.qty + 'x ' + esc(i.name) + '</div><div class="t2">' + esc(i.label || 'Única') + (i.sku ? ' · ' + esc(i.sku) : '') + '</div></div><span class="amt">' + brl(i.qty * i.price) + '</span></div>').join('') + '</div>';
   const tot = '<div style="margin:14px 0">' + (s.disc ? '<div class="totline"><span>Subtotal</span><span>' + brl(s.sub) + '</span></div><div class="totline"><span>Desconto</span><span>− ' + brl(s.disc) + '</span></div>' : '') + '<div class="totline grand"><span>Total</span><span>' + brl(s.total) + '</span></div><div class="totline"><span>Pagamento</span><span>' + payLabel(s) + '</span></div>' + (s.status === 'ok' && can('costs') ? (() => { const k = saleCalc(s); return '<div class="totline"><span>Taxa da maquininha' + (s.feeBp ? ' (' + fmtPct(s.feeBp) + '%)' : '') + '</span><span>− ' + brl(k.fee) + '</span></div><div class="totline"><span>Custo dos produtos</span><span>− ' + brl(k.cost) + '</span></div><div class="totline grand"><span>Lucro</span><span>' + brl(k.profit) + '</span></div>'; })() : '') + (s.pay === 'dinheiro' && s.recv > 0 ? '<div class="totline"><span>Recebido</span><span>' + brl(s.recv) + '</span></div><div class="totline"><span>Troco</span><span>' + brl(s.change) + '</span></div>' : '') + (s.cust ? '<div class="totline"><span>Cliente</span><span>' + esc(s.cust) + '</span></div>' : '') + '</div>';
-  const wa = 'https://wa.me/?text=' + encodeURIComponent(receiptText(s));
   sheetWrap(justDone ? 'Venda registrada' : 'Venda nº ' + s.n, 'Venda nº ' + s.n + ' · ' + fmtDate(s.ts) + ' ' + fmtTime(s.ts) + (s.status !== 'ok' ? ' · CANCELADA' : ''), items + tot,
-    '<button class="btn btn-primary" data-act="share" data-id="' + s.id + '">Compartilhar recibo</button><a class="btn" href="' + wa + '" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>' + (s.status === 'ok' && !justDone ? armBtn('cancelSale', 'Cancelar venda e devolver ao estoque') : '') + '<button class="btn" data-act="close">' + (justDone ? 'Nova venda' : 'Fechar') + '</button>');
+    (s.status === 'ok' ? armBtn('cancelSale', 'Cancelar venda e devolver ao estoque') : '') + '<button class="btn" data-act="close">Fechar</button>');
 }
 
 /* produto e variações */
@@ -1530,13 +1694,20 @@ function scanTitle() {
   if (sc.mode === 'in') return 'Entrada de estoque · ' + plural(sc.ins, 'peça', 'peças'); if (sc.mode === 'count') return 'Contagem · ' + plural(Object.values(S.count).reduce((a, b) => a + b, 0), 'peça lida', 'peças lidas');
   return 'Ler SKU';
 }
-function setMsg(html, bad) { const m = $('smsg'); if (m) { m.className = 'smsg' + (bad ? ' bad' : ''); m.innerHTML = html; } const t = $('stitle'); if (t) t.textContent = scanTitle(); }
+function renderScanPay() {
+  const el = $('spay'); if (!el) return; const t = sc.mode === 'sale' && can('sell') ? totals() : null;
+  if (!t || !t.q) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="spsum"><span>' + plural(t.q, 'item', 'itens') + '</span><span>' + brl(t.total) + '</span></div>' +
+    '<div class="payrow"><button class="btn" data-act="payfin" data-v="pix">Pix</button><button class="btn" data-act="payfin" data-v="debito">Débito</button><button class="btn" data-act="payfin" data-v="dinheiro">Dinheiro</button></div>' +
+    '<div class="payrow"><span class="paylab">Crédito</span>' + [1, 2, 3].map(n => '<button class="btn" data-act="payfin" data-v="credito" data-n="' + n + '">' + n + 'x</button>').join('') + '</div>';
+}
+function setMsg(html, bad) { const m = $('smsg'); if (m) { m.className = 'smsg' + (bad ? ' bad' : ''); m.innerHTML = html; } const t = $('stitle'); if (t) t.textContent = scanTitle(); renderScanPay(); }
 async function openScan(mode, cb) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Este navegador não deixa usar a câmera aqui. Abra o app pelo endereço https ou instale-o.'); return; }
   Object.assign(sc, { mode, cb: cb || null, last: '', lastT: 0, undo: [], undoL: [], ins: 0 });
   try { sc.actx = sc.actx || new (window.AudioContext || window.webkitAudioContext)(); if (sc.actx.state === 'suspended') sc.actx.resume(); } catch (e) {}
   const box = $('scan'); box.hidden = false; guardLater();
-  box.innerHTML = '<video id="sv" playsinline muted autoplay></video><div class="reticle"></div><div class="scantop"><div class="scantitle" id="stitle"></div><button class="btn btn-sm" data-act="scanClose">Concluir</button></div><div class="scanbottom"><div class="smsg" id="smsg">Aponte a câmera para o QR Code</div><div class="srow">' + (mode === 'sale' || mode === 'in' ? '<button class="btn btn-sm" data-act="scanUndo">Desfazer o último</button>' : '') + (mode === 'in' && D.products.some(isLiso) ? '<button class="btn btn-sm" data-act="scanLiso">' + (S.inLiso !== false ? 'Tirando do liso: sim' : 'Tirando do liso: não') + '</button>' : '') + '<button class="btn btn-sm" id="torch" data-act="torch" hidden>Lanterna</button></div></div>';
+  box.innerHTML = '<video id="sv" playsinline muted autoplay></video><div class="reticle"></div><div class="scantop"><div class="scantitle" id="stitle"></div><button class="btn btn-sm" data-act="scanClose">' + (mode === 'sale' ? 'Carrinho' : 'Concluir') + '</button></div><div class="scanbottom"><div class="smsg" id="smsg">Aponte a câmera para o QR Code</div><div id="spay" style="display:flex;flex-direction:column;gap:8px"></div><div class="srow">' + (mode === 'sale' || mode === 'in' ? '<button class="btn btn-sm" data-act="scanUndo">Desfazer o último</button>' : '') + (mode === 'in' && D.products.some(isLiso) ? '<button class="btn btn-sm" data-act="scanLiso">' + (S.inLiso !== false ? 'Tirando do liso: sim' : 'Tirando do liso: não') + '</button>' : '') + '<button class="btn btn-sm" id="torch" data-act="torch" hidden>Lanterna</button></div></div>';
   setMsg('Aponte a câmera para o QR Code');
   try { sc.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
   catch (e) {
@@ -1565,17 +1736,24 @@ async function tick() {
 function onCode(raw) {
   const now = Date.now(); if (raw === sc.last && now - sc.lastT < 700) { sc.lastT = now; return; } sc.last = raw; sc.lastT = now;
   if (sc.mode === 'sku') { const cb = sc.cb; beep(true); closeScan(true); if (cb) cb(raw); return; }
-  const h = resolveCode(raw);
+  let h = resolveCode(raw), made = false;
   if (!h) {
-    beep(false); const code = raw.trim().slice(0, 60), f = skuFamily(code);
-    if (f) { setMsg('SKU novo de ' + esc(f.p.name) + '<small>' + esc(code) + ' · ' + plural(f.vs.length, 'variação cadastrada', 'variações cadastradas') + '</small><button class="btn btn-sm" style="margin-top:8px" data-act="regVar" data-pid="' + f.p.id + '" data-sku="' + esc(code) + '">Adicionar variação neste produto</button><button class="btn btn-sm" style="margin-top:8px" data-act="regSku" data-sku="' + esc(code) + '">Cadastrar como produto novo</button>', true); return; }
-    setMsg('SKU não cadastrado<small>' + esc(raw.slice(0, 80)) + '</small><button class="btn btn-sm" style="margin-top:8px" data-act="regSku" data-sku="' + esc(code) + '">Cadastrar este SKU</button>', true); return;
+    const code = raw.trim().slice(0, 60), f = skuFamily(code), lab = f ? labelFromSku(code) : '';
+    if (f && lab && sc.mode === 'in') {
+      const sib = closestSibling(f.vs, code), nv = { id: uid(), label: lab, sku: code, price: sib ? sib.price || 0 : 0, cost: sib ? sib.cost || 0 : 0, stock: 0, min: sib ? sib.min || 0 : 0 };
+      f.p.variants.push(nv); idx = null; save(); h = { p: f.p, v: nv }; made = true;
+    } else {
+      beep(false);
+      if (f) { setMsg('SKU novo de ' + esc(f.p.name) + '<small>' + esc(code) + ' · ' + plural(f.vs.length, 'variação cadastrada', 'variações cadastradas') + '</small><button class="btn btn-sm" style="margin-top:8px" data-act="regVar" data-pid="' + f.p.id + '" data-sku="' + esc(code) + '">Adicionar variação neste produto</button><button class="btn btn-sm" style="margin-top:8px" data-act="regSku" data-sku="' + esc(code) + '">Cadastrar como produto novo</button>', true); return; }
+      setMsg('SKU não cadastrado<small>' + esc(raw.slice(0, 80)) + '</small><button class="btn btn-sm" style="margin-top:8px" data-act="regSku" data-sku="' + esc(code) + '">Cadastrar este SKU</button>', true); return;
+    }
   }
   const v = h.v, nm = esc(vname(h.p, v));
   if (sc.mode === 'sale' && !isPronto(h.p)) { beep(false); setMsg('Peça lisa não é vendida no caixa<small>' + nm + '</small>', true); return; }
   if (sc.mode === 'sale') { const q = addCart(v.id, 1); sc.undo.push(v.id); beep(true); renderBar(); setMsg('✓ ' + nm + '<small>' + brl(v.price || 0) + ' · ' + q + ' no carrinho' + (q > (v.stock || 0) ? ' · <b>estoque do sistema: ' + (v.stock || 0) + '</b>' : '') + '</small>'); }
-  else if (sc.mode === 'in') { const l = S.inLiso !== false ? lisoOf(h.p, v) : null; costFromLiso(v, 1, l); moveStock(v, 1, 'entrada', 'Entrada por QR' + (l ? ' · do liso' : ''), ''); if (l) moveStock(l.v, -1, 'estampa', 'Entrada de ' + vname(h.p, v), ''); save(); sc.undo.push(v.id); sc.undoL.push(l ? l.v.id : ''); sc.ins++; beep(true);
-    setMsg('✓ ' + nm + '<small>estoque agora: ' + v.stock + (l ? ' · liso ' + esc(lisoName(l)) + ': ' + l.v.stock : S.inLiso !== false && D.products.some(isLiso) ? ' · <b>sem liso ligado</b>' : '') + '</small>'); }
+  else if (sc.mode === 'in') { const useL = S.inLiso !== false, l = useL ? lisoOf(h.p, v) : null; costFromLiso(v, 1, l); moveStock(v, 1, 'entrada', 'Entrada por QR' + (l ? ' · do liso' : ''), ''); if (l) moveStock(l.v, -1, 'estampa', 'Entrada de ' + vname(h.p, v), ''); save(); sc.undo.push(v.id); sc.undoL.push(l ? l.v.id : ''); sc.ins++; beep(true);
+    const noL = useL && !l && v.bvid !== 'none' && D.products.some(isLiso);
+    setMsg((made ? '✓ Nova variação criada · ' : '✓ ') + nm + '<small>entrou 1 · estoque agora: ' + v.stock + '<br>' + (l ? 'saiu do liso <b>' + esc(lisoName(l)) + '</b> · restam ' + l.v.stock : noL ? '<b>não achei o liso dessa peça</b>' : 'sem baixa de liso') + '</small>' + (noL ? '<button class="btn btn-sm" style="margin-top:8px" data-act="pickLiso" data-vid="' + v.id + '">Escolher de qual liso saiu</button>' : '')); }
   else if (sc.mode === 'count') { S.count[v.id] = (S.count[v.id] || 0) + 1; beep(true); setMsg('✓ ' + nm + '<small>contados: ' + S.count[v.id] + ' · sistema: ' + (v.stock || 0) + '</small>'); }
 }
 function undoScan() {
@@ -1659,7 +1837,7 @@ function csvReport() {
   rr.forEach(x => { q += x.q; v += x.rev; c += x.cost; f += x.fee; l += x.profit; r.push([x.name, x.cat, x.label, x.sku, x.q, fmtIn(x.rev), fmtIn(x.cost), fmtIn(x.fee), fmtIn(x.profit), x.rev > 0 ? (x.profit / x.rev * 100).toFixed(1).replace('.', ',') : '', x.nocost ? 'não' : 'sim']); });
   r.push(['TOTAL', '', '', '', q, fmtIn(v), fmtIn(c), fmtIn(f), fmtIn(l), v > 0 ? (l / v * 100).toFixed(1).replace('.', ',') : '', '']);
   if (S.evf && S.evf !== 'none') {
-    const evs = evList().filter(e => S.evf.indexOf('ev:') === 0 ? e.id === S.evf.slice(3) : norm(e.name) === S.evf.slice(3));
+    const evs = evsOf(S.evf);
     let ec = 0; evs.forEach(e => { const tt = ok.filter(x => x.ev && x.ev.id === e.id).reduce((a, x) => a + x.total, 0); const c = evCost(e, tt), ex = evExtra(e); ec += c; r.push(['Custo do evento (cobrado: fixo + %): ' + evLabel(e), '', '', '', '', '', '', '', fmtIn(-(c - ex)), '', '']); evExtras(e).forEach(x => r.push(['Custo extra: ' + (x.desc || '') + ' · ' + evLabel(e) + (x.ts ? ' · ' + fmtDate(x.ts) : ''), '', '', '', '', '', '', '', fmtIn(-(x.amt || 0)), '', ''])); });
     r.push(['LUCRO FINAL (depois do evento)', '', '', '', '', '', '', '', fmtIn(l - ec), '', '']);
   }
@@ -1693,8 +1871,8 @@ document.addEventListener('click', ev => {
     case 'evNew': openEvent(null); break;
     case 'evEdit': openEvent(ds.id); break;
     case 'evExtras': openExtras(ds.id, ds.back === '1'); break;
-    case 'mode': S.mode = ds.v; S.lim = 60; render(); window.scrollTo(0, 0); break;
-    case 'home': S.mode = ''; S.lim = 60; render(); window.scrollTo(0, 0); break;
+    case 'mode': S.resumo = false; S.mode = ds.v; S.lim = 60; render(); window.scrollTo(0, 0); if (ds.v === 'site') ordAuto(); break;
+    case 'home': S.resumo = false; S.mode = ''; S.lim = 60; render(); window.scrollTo(0, 0); break;
     case 'goconfig': S.mode = 'pdv'; S.tab = 'mais'; render(); window.scrollTo(0, 0); break;
     case 'ek': S.ek = ds.v; S.lim = 60; render(); break;
     case 'newLiso': openNewLiso(); break;
@@ -1742,13 +1920,14 @@ document.addEventListener('click', ev => {
     case 'cart': openCart(); break;
     case 'cinc': addCart(ds.vid, 1); renderCart(); break;
     case 'cdec': addCart(ds.vid, -1); renderCart(); break;
+    case 'cdel': S.cart.items = S.cart.items.filter(x => x.vid !== ds.vid); saveCart(); renderCart(); break;
+    case 'payfin': collectCart(); quickFinish(ds.v, +ds.n || 1); break;
     case 'inst': collectCart(); S.cart.inst = +ds.v; saveCart(); renderCart(); break;
     case 'dtype': collectCart(); S.cart.dtype = ds.v; renderCart(); break;
     case 'pay': collectCart(); S.cart.pay = ds.v; saveCart(); renderCart(); break;
     case 'clearCart': if (t.dataset.armed) { newSaleReset(); closeSheet(); render(); toast('Carrinho esvaziado.'); } else { t.dataset.armed = '1'; t.textContent = 'Toque de novo para esvaziar'; } break;
     case 'finish': finishSale(); break;
     case 'sale': openSale(ds.id, false); break;
-    case 'share': shareReceipt(ds.id); break;
     case 'newProduct': openNewProduct(); break;
     case 'saveNewProduct': saveNewProduct(); break;
     case 'editProduct': openProduct(ds.id); break;
@@ -1765,7 +1944,20 @@ document.addEventListener('click', ev => {
     case 'saveAdjust': saveAdjust(); break;
     case 'adjClose': if (S.sheet.back) openProduct(S.sheet.back); else closeSheet(); break;
     case 'scanSale': openScan('sale'); break;
-    case 'scanIn': openScan('in'); break;
+    case 'ordOpen': ordOpen(ds.n); break;
+    case 'ordRefresh': ordRefresh(false); break;
+    case 'ordCfg': openOrdCfg(); break;
+    case 'ordCfgSave': saveOrdCfg(); break;
+    case 'ordLink': { const sh = S.sheet; if (sh && sh.type === 'site') { sh.linking = ds.k; const u0 = (sh.unm || []).find(y => y.k === ds.k); const q = $('wq'); if (q && u0) q.value = u0.sku || (u0.nome.replace(/\(.*?\)/g, '') + ' ' + u0.variacao).trim(); renderSiteRes(); renderSiteLines(); if (q) { q.focus(); q.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } break; }
+    case 'ordSkip': { const sh = S.sheet; if (sh && sh.type === 'site') { sh.unm = (sh.unm || []).filter(y => y.k !== ds.k); renderSiteLines(); } break; }
+    case 'scanIn': closeSheet(); openScan('in'); break;
+    case 'addMenu': openAddMenu(); break;
+    case 'resumo': S.resumo = true; render(); window.scrollTo(0, 0); break;
+    case 'resumoBack': S.resumo = false; render(); window.scrollTo(0, 0); break;
+    case 'regScan': closeSheet(); openScan('sku', regFromCode); break;
+    case 'pickLiso': closeScan(true); render(); openPickLiso(ds.vid); break;
+    case 'pickLisoGo': pickLisoGo(ds.lvid); break;
+    case 'pickLisoSkip': pickLisoSkip(); break;
     case 'scanCount': closeSheet(); openScan('count'); break;
     case 'scanSku': openScan('sku', code => { const el = $('v-sku'); if (el) { el.value = code.trim(); skuAfterScan(code); } }); break;
     case 'skuIn': { const h = index().byId.get(ds.vid); if (h) openAdjust(h.v.id, 'in', h.p.id); break; }
@@ -1807,6 +1999,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'q') { S.qs[S.tab] = t.value; S.lim = 60; refreshList(); }
   else if (t.id === 'gq') { S.qs.geral = t.value; S.lim = 60; const g = $('glist'); if (g) g.innerHTML = geralRows(); }
   else if (t.id === 'vq') refreshPick();
+  else if (t.id === 'lq') renderLisoRes();
   else if (t.id === 'v-sku') updSkuNote();
   else if (t.id === 'pq') renderPrintRes();
   else if (t.id === 'nl-vars' || t.id === 'nl-cores' || t.id === 'nl-tams') updNewLiso();
@@ -1826,7 +2019,10 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', async ev => {
   const t = ev.target;
+  if (t.id === 'o-file') { const f = t.files && t.files[0]; if (!f) return; try { const n = ordIngest(JSON.parse(await readText(f))); toast('Arquivo lido: ' + plural(n, 'pedido', 'pedidos') + '.'); } catch (e) { toast('Não consegui ler esse arquivo.'); } t.value = ''; return; }
   if (t.id === 'evf') { S.evf = t.value; render(); return; }
+  if (t.id === 'evy') { S.evy = t.value; S.evm = ''; S.evf = t.value ? 'per:' + t.value : ''; render(); return; }
+  if (t.id === 'evm') { S.evm = t.value; S.evf = 'per:' + (S.evy || '') + (t.value ? '-' + t.value : ''); render(); return; }
   if (t.id === 'i-sel' || t.id === 'i-unit') { updBuyIns(); return; }
   if (t.id === 'l-prod') { renderLotOut(); return; }
   if (t.dataset.memrole) { setMemberRole(t.dataset.memrole, t.value); return; }
@@ -1860,14 +2056,14 @@ const roleLabel = r => ROLES[r] ? ROLES[r].label : r === 'pendente' ? 'Aguardand
 const permsOf = r => { const o = {}; PERM_LIST.forEach(k => { o[k] = !!(ROLES[r] && ROLES[r].perms.indexOf(k) >= 0); }); return o; };
 const can = k => !hasCfg() || (!!CL.me && CL.me.active === true && !!(CL.me.perms && CL.me.perms[k]));
 const ACTPERM = {
-  saveNewLiso: 'products', addLisoVars: 'products', savePrintCost: 'config',
+  saveNewLiso: 'products', regScan: 'products', pickLisoGo: 'stock', pickLisoSkip: 'stock', pickLiso: 'stock', addLisoVars: 'products', savePrintCost: 'config',
   buyIns: 'stock', buyInsSave: 'stock', editIns: 'products', insSave: 'products', delIns: 'products', buyLiso: 'stock', buyAdd: 'stock', buyLisoSave: 'stock', lotNew: 'stock', lotMode: 'stock', lotSave: 'stock', lotCancel: 'stock',
   newLiso: 'products',
   print: 'stock', printAdd: 'stock', pinc: 'stock', pdec: 'stock', printSave: 'stock', siteNew: 'stock', siteAdd: 'stock', sinc: 'stock', sdec: 'stock', siteSrc: 'stock', siteSave: 'stock', siteCancel: 'stock',
   evExtras: 'config', exAdd: 'config', exDel: 'config',
   newProduct: 'products', saveNewProduct: 'products', editProduct: 'products', saveProduct: 'products', newVariant: 'products', editVariant: 'products', saveVariant: 'products', batch: 'products', saveBatch: 'products', backProduct: 'products', regSku: 'products', regVar: 'products', skuAddTo: 'products', skuOpenV: 'products', skuForce: 'products', skuIn: 'stock', csvPick: 'products', impApply: 'products', delProduct: 'products', delVariant: 'products',
   adjust: 'stock', adjustFromV: 'stock', amode: 'stock', saveAdjust: 'stock', scanIn: 'stock', scanCount: 'stock', applyCount: 'stock', dropCount: 'stock',
-  scanSale: 'sell', pick: 'sell', addv: 'sell', vinc: 'sell', vdec: 'sell', cart: 'sell', cinc: 'sell', cdec: 'sell', inst: 'sell', dtype: 'sell', pay: 'sell', clearCart: 'sell', finish: 'sell',
+  ordOpen: 'stock', ordRefresh: 'stock', ordCfg: 'config', ordCfgSave: 'config', ordLink: 'stock', ordSkip: 'stock', scanSale: 'sell', payfin: 'sell', cdel: 'sell', pick: 'sell', addv: 'sell', vinc: 'sell', vdec: 'sell', cart: 'sell', cinc: 'sell', cdec: 'sell', inst: 'sell', dtype: 'sell', pay: 'sell', clearCart: 'sell', finish: 'sell',
   cancelSale: 'cancel', sale: 'reports', csvSales: 'costs', csvReport: 'costs', csvStock: 'costs',
   saveFees: 'config', saveStore: 'config', bkExport: 'config', bkFile: 'config', bkPaste: 'config', bkApply: 'config', bkCancel: 'config'
 };
@@ -1895,7 +2091,7 @@ function stable(o) {
 const sigOf = o => h32(stable(o));
 const clone = o => JSON.parse(JSON.stringify(o));
 const prodDoc = p => { const d = clone(p); d.variants = (d.variants || []).map(v => { delete v.stock; return v; }); return d; };
-const storeDoc = () => clone({ name: D.store.name || '', footer: D.store.footer || '', fees: D.store.fees || {}, cats: D.store.cats || [], events: D.store.events || [], curEv: D.store.curEv || '', evDay: D.store.evDay || '', printCost: printCost() });
+const storeDoc = () => clone({ name: D.store.name || '', footer: D.store.footer || '', fees: D.store.fees || {}, cats: D.store.cats || [], events: D.store.events || [], curEv: D.store.curEv || '', evDay: D.store.evDay || '', printCost: printCost(), pedidosDesde: D.store.pedidosDesde || '', pedidosUrl: D.store.pedidosUrl || '', skuMap: D.store.skuMap || {} });
 const hasCfg = () => !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && window.PDVCloud);
 const cloudOn = () => CL.on && !!CL.user;
 function cloudPersist() { if (!CL.uid) return; lsSet('pdv:sig:' + SK, JSON.stringify(CL.sig)); lsSet('pdv:smap:' + SK, JSON.stringify(CL.stockMap)); }
@@ -2063,7 +2259,7 @@ function remoteMove(id, x) {
 }
 function remoteStore(x) {
   if (CL.sig.st && CL.sig.st !== sigOf(storeDoc())) return false;
-  D.store.name = x.name || ''; D.store.footer = x.footer || ''; D.store.fees = x.fees || {}; if (Array.isArray(x.cats)) D.store.cats = x.cats.filter(c => typeof c === 'string' && c.trim()); if (Array.isArray(x.events)) D.store.events = x.events.filter(e => e && e.id && e.name); D.store.curEv = x.curEv || ''; D.store.evDay = x.evDay || ''; if (x.printCost != null) D.store.printCost = x.printCost; CL.sig.st = sigOf(storeDoc()); return true;
+  D.store.name = x.name || ''; D.store.footer = x.footer || ''; D.store.fees = x.fees || {}; if (Array.isArray(x.cats)) D.store.cats = x.cats.filter(c => typeof c === 'string' && c.trim()); if (Array.isArray(x.events)) D.store.events = x.events.filter(e => e && e.id && e.name); D.store.curEv = x.curEv || ''; D.store.evDay = x.evDay || ''; if (x.printCost != null) D.store.printCost = x.printCost; D.store.pedidosDesde = x.pedidosDesde || ''; D.store.pedidosUrl = x.pedidosUrl || ''; D.store.skuMap = x.skuMap && typeof x.skuMap === 'object' ? x.skuMap : {}; CL.sig.st = sigOf(storeDoc()); return true;
 }
 function cloudPush() {
   if (!cloudOn() || !CL.ready) return;
