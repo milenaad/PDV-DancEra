@@ -1236,9 +1236,9 @@ function printCostCard() {
 }
 
 /* ---------- tela inicial: Estoque · PDV (eventos) · Venda do site ---------- */
-const MODES = { estoque: 'Estoque', pdv: 'PDV · Eventos', site: 'Vendas do site' };
-const modeOk = m => m === 'pdv' ? ['caixa', 'produtos', 'estoque', 'vendas', 'mais'].some(tabAllowed) : m === 'estoque' ? (can('stock') || can('products')) : m === 'site' ? can('stock') : false;
-const modesOk = () => ['estoque', 'pdv', 'site'].filter(modeOk);
+const MODES = { estoque: 'Estoque', pdv: 'PDV · Eventos', site: 'Vendas do site', fin: 'Financeiro' };
+const modeOk = m => m === 'pdv' ? ['caixa', 'produtos', 'estoque', 'vendas', 'mais'].some(tabAllowed) : m === 'estoque' ? (can('stock') || can('products')) : m === 'site' ? can('stock') : m === 'fin' ? (can('reports') && can('costs')) : false;
+const modesOk = () => ['estoque', 'pdv', 'site', 'fin'].filter(modeOk);
 function stockVal() {
   const o = { lv: 0, lp: 0, pv: 0, pp: 0, nc: 0, iv: 0, ni: 0 };
   D.products.forEach(p => p.variants.forEach(v => { const s = Math.max(v.stock || 0, 0); if (!s) return; if (!v.cost) o.nc++; if (isIns(p)) { o.ni++; o.iv += insVal(v); } else if (isLiso(p)) { o.lp += s; o.lv += s * (v.cost || 0); } else { o.pp += s; o.pv += s * (v.cost || 0); } }));
@@ -1252,10 +1252,51 @@ function homeHtml() {
     card('estoque', IC.stock, 'Estoque', (can('costs') ? brl(sv.lv + sv.pv + sv.iv) + ' em estoque (custo) · ' : '') + plural(sv.lp, 'peça lisa', 'peças lisas') + ' · ' + plural(sv.pp, 'pronta', 'prontas')) +
     card('pdv', IC.cart, 'PDV · Eventos', ce ? 'Evento aberto: ' + esc(evLabel(ce)) : 'Caixa, produtos prontos e vendas dos eventos') +
     card('site', IC.rcpt, 'Venda do site', (() => { const pe = ordPending().list.length; return (pe ? plural(pe, 'pedido a enviar', 'pedidos a enviar') : 'Pedidos do site e baixa no liso ou no pronto') + (sm ? ' · ' + plural(sm, 'enviado', 'enviados') + ' este mês' : ''); })()) +
+    card('fin', IC.rcpt, 'Financeiro', 'Eventos + site: quanto entrou, o que foi descontado e o lucro líquido') +
     '</div>' + (modeOk('pdv') && tabAllowed('mais') ? '<div class="btnrow" style="justify-content:center;margin-top:18px"><button class="linkbtn" data-act="goconfig">Configurações, eventos, pessoas e backup</button></div>' : '');
 }
 function modeBar() { return S.mode && modesOk().length > 1 ? '<div class="modebar"><button class="linkbtn" data-act="home">‹ Início</button><span>' + MODES[S.mode] + '</span></div>' : ''; }
 
+/* ---------- financeiro: eventos + site, tudo junto ---------- */
+function finRange() {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), fp = S.fp || 'mes';
+  if (fp === 'mes') return { a: new Date(y, m, 1).getTime(), b: new Date(y, m + 1, 1).getTime(), t: MAB[m] + '/' + y };
+  if (fp === 'passado') return { a: new Date(y, m - 1, 1).getTime(), b: new Date(y, m, 1).getTime(), t: MAB[(m + 11) % 12] + '/' + (m ? y : y - 1) };
+  if (fp === 'ano') return { a: new Date(y, 0, 1).getTime(), b: new Date(y + 1, 0, 1).getTime(), t: String(y) };
+  return { a: 0, b: Infinity, t: 'todo o período' };
+}
+function finCalc() {
+  const R = finRange(), inR = ts => ts >= R.a && ts < R.b;
+  const sl = D.sales.filter(x => x.status === 'ok' && inR(x.ts)), cal = sl.map(saleCalc);
+  const ev = { n: sl.length, bruto: sl.reduce((a, x) => a + x.total, 0), custo: cal.reduce((a, x) => a + x.cost, 0), taxa: cal.reduce((a, x) => a + x.fee, 0), evento: 0 };
+  const byEv = new Map(); sl.forEach(x => { if (x.ev && x.ev.id) byEv.set(x.ev.id, (byEv.get(x.ev.id) || 0) + x.total); });
+  byEv.forEach((tt, id) => { const e = evList().find(z => z.id === id); if (e) ev.evento += evCost(e, tt); });
+  ev.liq = ev.bruto - ev.taxa - ev.custo - ev.evento;
+  const sr = D.site.filter(r => siteOk(r) && inR(r.ts)), sum = k => sr.reduce((a, r) => a + (r[k] || 0), 0);
+  const st = { n: sr.length, bruto: sum('val'), taxa: sum('fee') + sum('jur'), envio: sum('frete'), pack: sum('pack'), custo: sr.reduce((a, r) => a + siteCostOf(r), 0), semValor: sr.filter(r => !r.val).length };
+  st.liq = st.bruto - st.taxa - st.envio - st.pack - st.custo;
+  const T = { bruto: ev.bruto + st.bruto, taxa: ev.taxa + st.taxa, envio: st.envio, pack: st.pack, custo: ev.custo + st.custo, evento: ev.evento };
+  T.liq = T.bruto - T.taxa - T.envio - T.pack - T.custo - T.evento;
+  return { R, ev, st, T };
+}
+function financeiro() {
+  const { R, ev, st, T } = finCalc(), pc = (v, b) => b > 0 ? (v / b * 100).toFixed(1).replace('.', ',') + '%' : '—';
+  const line = (l, v, neg, hint) => '<div class="row"><div class="mid"><div class="t1">' + l + '</div>' + (hint ? '<div class="t2">' + hint + '</div>' : '') + '</div><div class="amt"><strong>' + (neg && v ? '− ' : '') + brl(v) + '</strong></div></div>';
+  let h = '<h2 class="tabtitle">Financeiro</h2><div class="pbar" style="margin-top:6px"><div class="chips" role="group" aria-label="Período">' +
+    [['mes', 'Este mês'], ['passado', 'Mês passado'], ['ano', 'Este ano'], ['tudo', 'Tudo']].map(p => '<button class="chip" data-act="fp" data-v="' + p[0] + '" aria-pressed="' + ((S.fp || 'mes') === p[0]) + '">' + p[1] + '</button>').join('') + '</div></div>';
+  h += '<div class="kpis big"><div><span class="k">Vendido (eventos + site)</span><span class="kv">' + brl(T.bruto) + '</span></div><div><span class="k">Lucro líquido</span><span class="kv">' + brl(T.liq) + '</span></div></div>';
+  h += '<div class="kpis"><div><span class="k">Margem</span><span class="kv">' + pc(T.liq, T.bruto) + '</span></div><div><span class="k">Vendas + pedidos</span><span class="kv">' + (ev.n + st.n) + '</span></div></div>';
+  h += '<section class="card"><h2>Para onde foi o dinheiro</h2><p class="hint">' + esc(R.t) + ' · do valor vendido, o que foi descontado até sobrar o lucro.</p><div class="list" style="margin-top:0">' +
+    line('Vendido', T.bruto, false) + line('Taxas da maquininha, taxas e juros do site', T.taxa, true) + line('Envio pago (site)', T.envio, true) + line('Embalagem (site)', T.pack, true) +
+    line('Custo dos produtos', T.custo, true, 'sempre o custo cadastrado no app') + line('Custo dos eventos', T.evento, true, 'aluguel/porcentagem do evento + custos extras') +
+    '<div class="row"><div class="mid"><div class="t1"><strong>Lucro líquido</strong></div></div><div class="amt"><strong>' + brl(T.liq) + '</strong></div></div></div></section>';
+  h += '<section class="card"><h2>Eventos e caixa</h2><div class="list" style="margin-top:0">' + line('Vendido · ' + plural(ev.n, 'venda', 'vendas'), ev.bruto, false) + line('Taxas da maquininha', ev.taxa, true) + line('Custo dos produtos', ev.custo, true) + line('Custo dos eventos', ev.evento, true) +
+    '<div class="row"><div class="mid"><div class="t1"><strong>Lucro</strong> · margem ' + pc(ev.liq, ev.bruto) + '</div></div><div class="amt"><strong>' + brl(ev.liq) + '</strong></div></div></div></section>';
+  h += '<section class="card"><h2>Site</h2><div class="list" style="margin-top:0">' + line('Vendido · ' + plural(st.n, 'pedido', 'pedidos'), st.bruto, false) + line('Taxas e juros', st.taxa, true) + line('Envio pago', st.envio, true) + line('Embalagem', st.pack, true) + line('Custo dos produtos', st.custo, true) +
+    '<div class="row"><div class="mid"><div class="t1"><strong>Lucro</strong> · margem ' + pc(st.liq, st.bruto) + '</div></div><div class="amt"><strong>' + brl(st.liq) + '</strong></div></div></div></section>';
+  h += '<p class="foot">Despesas gerais (aluguel, internet, anúncios…) não entram aqui: ficam só no app de finanças. Este é o lucro das vendas.' + (st.semValor ? ' ' + plural(st.semValor, 'pedido do site está', 'pedidos do site estão') + ' sem valor lançado e não entram na soma.' : '') + '</p>';
+  return h;
+}
 /* estoque geral: lisos e prontos, com valor a preço de custo */
 function estoqueGeral() {
   if (S.resumo) return resumoGeral();
@@ -1433,7 +1474,7 @@ function render() {
   S.gate = false;
   const ms = modesOk(); if (ms.length === 1) S.mode = ms[0]; else if (S.mode && ms.indexOf(S.mode) < 0) S.mode = '';
   if (S.mode !== 'pdv') {
-    const body = !S.mode ? homeHtml() : S.mode === 'estoque' ? estoqueGeral() : '<h2 class="tabtitle">Vendas do site</h2>' + vendasSite();
+    const body = !S.mode ? homeHtml() : S.mode === 'estoque' ? estoqueGeral() : S.mode === 'fin' ? financeiro() : '<h2 class="tabtitle">Vendas do site</h2>' + vendasSite();
     $('app').innerHTML = header() + modeBar() + body; $('nav').innerHTML = ''; $('cartbar').innerHTML = ''; document.body.classList.add('nonav'); schedulePerms(); guardLater(); return;
   }
   document.body.classList.remove('nonav'); S.kind = 'pronto';
@@ -1925,6 +1966,7 @@ document.addEventListener('click', ev => {
     case 'delCat': { const c = ds.v, n = D.products.filter(p => norm(p.cat) === norm(c)).length; if (n) { toast('Há ' + plural(n, 'produto', 'produtos') + ' nessa categoria. Mude a categoria deles antes de remover.'); break; } D.store.cats = D.store.cats.filter(x => norm(x) !== norm(c)); save(); render(); toast('Categoria removida.'); break; }
     case 'catf': S.cat = ds.v; S.lim = 60; render(); break;
     case 'sf': S.sf = ds.v; S.lim = 60; render(); break;
+    case 'fp': S.fp = ds.v; render(); break;
     case 'period': S.period = ds.v; S.lim = 60; render(); break;
     case 'pick': openPick(ds.id); break;
     case 'addv': { const q = addCart(ds.vid, 1); renderBar(); toast('Adicionado · ' + q + ' no carrinho'); break; }

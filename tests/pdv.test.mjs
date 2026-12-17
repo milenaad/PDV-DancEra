@@ -38,7 +38,7 @@ async function abrir({ pedidos, desde } = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.addInitScript(([dd, ped]) => { if (localStorage.getItem('pdv:v1')) return; localStorage.setItem('pdv:v1', JSON.stringify(dd)); if (ped) localStorage.setItem('pdv:orders', JSON.stringify(ped)); }, [d, pedidos ? { at: Date.now(), list: pedidos } : null]);
   await ctx.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FIREBASE_CONFIG = null;' }));
-  await ctx.route('**/index.html', async r => { const res = await r.fetch(); const t = (await res.text()).replace('async function openScan(', 'window.__t = { onCode: raw => onCode(raw), sc, S, D: () => D };\nasync function openScan('); await r.fulfill({ response: res, body: t }); });
+  await ctx.route('**/index.html', async r => { const res = await r.fetch(); const t = (await res.text()).replace('async function openScan(', 'window.__t = { onCode: raw => onCode(raw), sc, S, D: () => D, render: () => render() };\nasync function openScan('); await r.fulfill({ response: res, body: t }); });
   const p = await ctx.newPage(); const erros = []; p.on('pageerror', e => erros.push(e.message));
   await p.goto(URL_APP); await p.waitForTimeout(500);
   p.D = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__t.D()))); p.erros = erros; p.fechar = () => ctx.close();
@@ -141,4 +141,18 @@ test('pedidos de antes da data de início ou cancelados não entram na lista', a
   await p.click('[data-act=mode][data-v=site]'); await p.waitForTimeout(300);
   const t = await p.innerText('section.card');
   assert.match(t, /Pedido 510/); assert.doesNotMatch(t, /Pedido 511/); assert.doesNotMatch(t, /Pedido 512/); await p.fechar();
+});
+
+test('financeiro: junta eventos e site, desconta tudo e mostra o lucro líquido', async () => {
+  const p = await abrir();
+  await p.evaluate(() => {
+    const t = window.__t, D = t.D(), now = Date.now();
+    D.sales.push({ id: 'f1', ts: now, status: 'ok', total: 10000, fee: 300, items: [{ qty: 2, cost: 1000, price: 5000 }], pay: 'pix' });
+    D.site.push({ id: 'f2', ts: now, ch: 'site', ord: '900', val: 20000, fee: 800, jur: 200, frete: 3000, pack: 300, cost: 3200, lines: [] });
+    t.S.mode = 'fin'; t.S.fp = 'tudo'; t.render();
+  });
+  const txt = await p.evaluate(() => document.getElementById('app').innerText);
+  // vendido 100 + 200 = 300 ; descontos: taxas 3+10 = 13, envio 30, embalagem 3, custo 20+32 = 52 -> lucro 202
+  assert.match(txt, /R\$\s*300,00/); assert.match(txt, /R\$\s*202,00/);
+  assert.deepEqual(p.erros, []); await p.fechar();
 });
