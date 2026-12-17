@@ -156,3 +156,23 @@ test('financeiro: junta eventos e site, desconta tudo e mostra o lucro líquido'
   assert.match(txt, /R\$\s*300,00/); assert.match(txt, /R\$\s*202,00/);
   assert.deepEqual(p.erros, []); await p.fechar();
 });
+
+test('vendas por fora: anota, edita, apaga e entra no Financeiro', async () => {
+  const p = await abrir();
+  await p.evaluate(() => { const t = window.__t; t.S.mode = 'fora'; t.S.fp = 'tudo'; t.render(); });
+  await p.click('[data-act=foraNew]'); await p.waitForTimeout(200);
+  await p.fill('#fo-desc', 'Uniforme da turma'); await p.fill('#fo-cli', 'Escola'); await p.fill('#fo-qty', '10');
+  await p.fill('#fo-val', '1000,00'); await p.fill('#fo-cost', '400,00');
+  await p.click('[data-act=foraSave]'); await p.waitForTimeout(300);
+  let D = await p.D(); assert.deepEqual([D.fora.length, D.fora[0].val, D.fora[0].cost, D.fora[0].qty], [1, 100000, 40000, 10]);
+  assert.match(await p.innerText('#app'), /Uniforme da turma/);
+  await p.evaluate(() => { const t = window.__t; t.S.mode = 'fin'; t.render(); });
+  const fin = await p.innerText('#app');
+  assert.match(fin, /R\$\s*600,00/); // lucro 1000 - 400
+  await p.evaluate(() => { const t = window.__t; t.S.mode = 'fora'; t.render(); });
+  await p.click('[data-act=foraView]'); await p.waitForTimeout(200);
+  await p.click('.sheet [data-act=foraDel]'); await p.waitForTimeout(200);
+  if (await p.locator('.sheet [data-act=foraDel]').count()) await p.click('.sheet [data-act=foraDel]');
+  await p.waitForTimeout(300);
+  D = await p.D(); assert.equal(D.fora.length, 0); assert.deepEqual(p.erros, []); await p.fechar();
+});

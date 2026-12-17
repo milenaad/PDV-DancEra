@@ -321,7 +321,7 @@ const val = id => { const el = $(id); return el ? el.value : ''; };
 /* ---------- estado e armazenamento ---------- */
 const S = { tab: 'caixa', mode: '', ek: 'tudo', kind: 'pronto', qs: { caixa: '', produtos: '', estoque: '', geral: '' }, lim: 60, cat: '', sf: 'todos', period: 'hoje', evf: '', evAsked: false, sheet: null, imp: null, pendBk: null, count: {},
   cart: { items: [], disc: '', dtype: 'val', pay: 'dinheiro', recv: '', cust: '', note: '', inst: 1 } };
-const D = { store: { name: '', footer: 'Obrigado pela compra!', fees: {}, cats: DEFCATS.slice(), events: [], curEv: '', evDay: '' }, products: [], sales: [], moves: [], seq: 0, site: [], lots: [] };
+const D = { store: { name: '', footer: 'Obrigado pela compra!', fees: {}, cats: DEFCATS.slice(), events: [], curEv: '', evDay: '' }, products: [], sales: [], moves: [], seq: 0, site: [], lots: [], fora: [] };
 let idx = null, warned = false;
 /* categorias: lista do dono (D.store.cats) + qualquer categoria que já esteja num produto (planilhas e backups antigos) */
 function catNames() {
@@ -376,6 +376,7 @@ function applyData(o) {
   D.products = (Array.isArray(o.products) ? o.products : []).filter(p => p && p.id).map(p => { p.variants = Array.isArray(p.variants) ? p.variants.filter(v => v && v.id) : []; return p; });
   D.sales = (Array.isArray(o.sales) ? o.sales : []).filter(x => x && !x.ch);
   D.lots = (Array.isArray(o.lots) ? o.lots : []).filter(x => x && x.id);
+  D.fora = (Array.isArray(o.fora) ? o.fora : []).filter(x => x && x.id);
   D.site = (Array.isArray(o.site) ? o.site : []).filter(x => x && x.id).map(r => { if (!Array.isArray(r.lines)) r.lines = []; return r; });
   D.moves = Array.isArray(o.moves) ? o.moves : [];
   D.seq = +o.seq || D.sales.reduce((m, s) => Math.max(m, s.n || 0), 0);
@@ -1175,6 +1176,12 @@ function lotCancel() {
   else { (r.ins || []).forEach(i => { const x = I.byId.get(i.vid); if (x) moveStock(x.v, i.used, 'ajuste', 'Lote desfeito', r.id); }); (r.out || []).forEach(o => { const x = I.byId.get(o.vid); if (x) moveStock(x.v, -o.qty, 'ajuste', (r.t === 'buy' ? 'Compra' : 'Lote') + ' desfeito', r.id); }); }
   r.canc = true; save(); closeSheet(); render(); toast('Desfeito. As quantidades voltaram; o custo médio das peças fica como está, ajuste na variação se precisar.');
 }
+function remoteFora(id, x) {
+  const i = D.fora.findIndex(r => r.id === id), cur = D.fora[i];
+  if (cur && CL.sig.s[id] !== sigOf(clone(cur))) return false;
+  if (x.del) { if (i >= 0) D.fora.splice(i, 1); CL.sig.s[id] = DELSIG; return i >= 0; }
+  const r = Object.assign({}, x); delete r.u; if (i >= 0) D.fora[i] = r; else D.fora.push(r); CL.sig.s[id] = sigOf(clone(r)); return true;
+}
 function remoteLot(id, x) {
   const i = D.lots.findIndex(r => r.id === id), cur = D.lots[i];
   if (cur && CL.sig.s[id] !== sigOf(clone(cur))) return false;
@@ -1236,9 +1243,9 @@ function printCostCard() {
 }
 
 /* ---------- tela inicial: Estoque · PDV (eventos) · Venda do site ---------- */
-const MODES = { estoque: 'Estoque', pdv: 'PDV · Eventos', site: 'Vendas do site', fin: 'Financeiro' };
-const modeOk = m => m === 'pdv' ? ['caixa', 'produtos', 'estoque', 'vendas', 'mais'].some(tabAllowed) : m === 'estoque' ? (can('stock') || can('products')) : m === 'site' ? can('stock') : m === 'fin' ? (can('reports') && can('costs')) : false;
-const modesOk = () => ['estoque', 'pdv', 'site', 'fin'].filter(modeOk);
+const MODES = { estoque: 'Estoque', pdv: 'PDV · Eventos', site: 'Vendas do site', fora: 'Vendas por fora', fin: 'Financeiro' };
+const modeOk = m => m === 'pdv' ? ['caixa', 'produtos', 'estoque', 'vendas', 'mais'].some(tabAllowed) : m === 'estoque' ? (can('stock') || can('products')) : m === 'site' ? can('stock') : (m === 'fin' || m === 'fora') ? (can('reports') && can('costs')) : false;
+const modesOk = () => ['estoque', 'pdv', 'site', 'fora', 'fin'].filter(modeOk);
 function stockVal() {
   const o = { lv: 0, lp: 0, pv: 0, pp: 0, nc: 0, iv: 0, ni: 0 };
   D.products.forEach(p => p.variants.forEach(v => { const s = Math.max(v.stock || 0, 0); if (!s) return; if (!v.cost) o.nc++; if (isIns(p)) { o.ni++; o.iv += insVal(v); } else if (isLiso(p)) { o.lp += s; o.lv += s * (v.cost || 0); } else { o.pp += s; o.pv += s * (v.cost || 0); } }));
@@ -1252,11 +1259,52 @@ function homeHtml() {
     card('estoque', IC.stock, 'Estoque', (can('costs') ? brl(sv.lv + sv.pv + sv.iv) + ' em estoque (custo) · ' : '') + plural(sv.lp, 'peça lisa', 'peças lisas') + ' · ' + plural(sv.pp, 'pronta', 'prontas')) +
     card('pdv', IC.cart, 'PDV · Eventos', ce ? 'Evento aberto: ' + esc(evLabel(ce)) : 'Caixa, produtos prontos e vendas dos eventos') +
     card('site', IC.rcpt, 'Venda do site', (() => { const pe = ordPending().list.length; return (pe ? plural(pe, 'pedido a enviar', 'pedidos a enviar') : 'Pedidos do site e baixa no liso ou no pronto') + (sm ? ' · ' + plural(sm, 'enviado', 'enviados') + ' este mês' : ''); })()) +
+    card('fora', IC.rcpt, 'Vendas por fora', (() => { const R = finRange(), n = D.fora.filter(r => r.ts >= R.a && r.ts < R.b).length; return 'Uniformes, amigos, personalizados' + (n ? ' · ' + plural(n, 'venda', 'vendas') + ' este mês' : ''); })()) +
     card('fin', IC.rcpt, 'Financeiro', 'Eventos + site: quanto entrou, o que foi descontado e o lucro líquido') +
     '</div>' + (modeOk('pdv') && tabAllowed('mais') ? '<div class="btnrow" style="justify-content:center;margin-top:18px"><button class="linkbtn" data-act="goconfig">Configurações, eventos, pessoas e backup</button></div>' : '');
 }
 function modeBar() { return S.mode && modesOk().length > 1 ? '<div class="modebar"><button class="linkbtn" data-act="home">‹ Início</button><span>' + MODES[S.mode] + '</span></div>' : ''; }
 
+/* ---------- vendas por fora: uniformes, amigos, personalizados (só anotação, não mexe no estoque) ---------- */
+function vendasFora() {
+  const R = finRange(), all = D.fora.filter(r => r.ts >= R.a && r.ts < R.b).sort((a, b) => b.ts - a.ts);
+  const val = all.reduce((a, r) => a + (r.val || 0), 0), cost = all.reduce((a, r) => a + (r.cost || 0), 0), liq = val - cost;
+  let h = '<h2 class="tabtitle">Vendas por fora</h2><p class="hint">Anote aqui o que você vende fora do site e dos eventos. Não mexe no estoque; entra no Financeiro.</p>' +
+    '<div class="pbar" style="margin-top:6px"><button class="btn btn-primary" data-act="foraNew">Anotar venda por fora</button></div>' +
+    '<div class="pbar"><div class="chips" role="group" aria-label="Período">' + [['mes', 'Este mês'], ['passado', 'Mês passado'], ['ano', 'Este ano'], ['tudo', 'Tudo']].map(p => '<button class="chip" data-act="fp" data-v="' + p[0] + '" aria-pressed="' + ((S.fp || 'mes') === p[0]) + '">' + p[1] + '</button>').join('') + '</div></div>' +
+    '<div class="kpis big"><div><span class="k">Recebido</span><span class="kv">' + brl(val) + '</span></div><div><span class="k">Lucro</span><span class="kv">' + brl(liq) + '</span></div></div>' +
+    '<div class="kpis"><div><span class="k">Vendas</span><span class="kv">' + all.length + '</span></div><div><span class="k">Custo</span><span class="kv">' + brl(cost) + '</span></div></div>';
+  if (!all.length) return h + '<div class="empty"><p>Nenhuma venda por fora neste período.</p></div>';
+  return h + '<div class="list">' + all.map(r => '<button class="row" data-act="foraView" data-id="' + r.id + '"><div class="mid"><div class="t1">' + esc(r.desc || 'Venda por fora') + (r.qty ? ' · ' + r.qty + ' pç' : '') + '</div><div class="t2">' + fmtDate(r.ts) + (r.cli ? ' · ' + esc(r.cli) : '') + ' · lucro ' + brl((r.val || 0) - (r.cost || 0)) + '</div></div><div class="amt">' + brl(r.val || 0) + '</div></button>').join('') + '</div>';
+}
+function openFora(id) {
+  const r = id ? D.fora.find(x => x.id === id) : null; if (id && !r) return;
+  S.sheet = { type: 'fora', id: id || '' };
+  const m = v => v ? fmtIn(v) : '';
+  sheetWrap(r ? 'Venda por fora' : 'Anotar venda por fora', 'Só para controle: não baixa estoque.',
+    '<div class="two">' + fld('Data', 'fo-date', '<input id="fo-date" type="date" value="' + dayKey(r ? r.ts : Date.now()) + '">') + fld('Quantas peças (opcional)', 'fo-qty', '<input id="fo-qty" inputmode="numeric" autocomplete="off" placeholder="0" value="' + (r && r.qty ? r.qty : '') + '">') + '</div>' +
+    fld('O que foi vendido', 'fo-desc', '<input id="fo-desc" maxlength="80" autocomplete="off" placeholder="Ex.: uniforme da turma, camiseta personalizada" value="' + esc(r ? r.desc : '') + '">') +
+    fld('Cliente (opcional)', 'fo-cli', '<input id="fo-cli" maxlength="60" autocomplete="off" value="' + esc(r ? r.cli : '') + '">') +
+    '<div class="two">' + fld('Valor recebido', 'fo-val', moneyIn('fo-val', r ? m(r.val) : '')) + fld('Custo (peças, estampa, material)', 'fo-cost', moneyIn('fo-cost', r ? m(r.cost) : '')) + '</div>' +
+    fld('Observação (opcional)', 'fo-note', '<input id="fo-note" maxlength="160" autocomplete="off" value="' + esc(r ? r.note : '') + '">'),
+    '<button class="btn btn-primary" data-act="foraSave">Salvar</button>' + (r ? armBtn('foraDel', 'Apagar esta venda') : '') + '<button class="btn" data-act="close">Cancelar</button>');
+}
+function saveFora() {
+  const sh = S.sheet; if (!sh || sh.type !== 'fora') return;
+  const desc = val('fo-desc').trim(), v = parseMoney(val('fo-val')), c = parseMoney(val('fo-cost'));
+  if (!desc) { toast('Diga o que foi vendido.'); return; }
+  if (!v) { toast('Informe o valor recebido.'); return; }
+  const ds = val('fo-date'), now = new Date(); let ts = Date.now();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) { const [y, m, d] = ds.split('-').map(Number); ts = new Date(y, m - 1, d, now.getHours(), now.getMinutes()).getTime(); }
+  const cur = sh.id ? D.fora.find(x => x.id === sh.id) : null;
+  const rec = Object.assign(cur || { id: uid(), ch: 'fora' }, { ts, desc, cli: val('fo-cli').trim(), qty: parseInt(val('fo-qty'), 10) || 0, val: v, cost: c, note: val('fo-note').trim() });
+  if (!cur) D.fora.push(rec);
+  save(); closeSheet(); render(); toast('Venda por fora salva.');
+}
+function foraDel() {
+  const sh = S.sheet, i = sh ? D.fora.findIndex(x => x.id === sh.id) : -1; if (i < 0) return;
+  D.fora.splice(i, 1); save(); closeSheet(); render(); toast('Venda por fora apagada.');
+}
 /* ---------- financeiro: eventos + site, tudo junto ---------- */
 function finRange() {
   const now = new Date(), y = now.getFullYear(), m = now.getMonth(), fp = S.fp || 'mes';
@@ -1275,25 +1323,28 @@ function finCalc() {
   const sr = D.site.filter(r => siteOk(r) && inR(r.ts)), sum = k => sr.reduce((a, r) => a + (r[k] || 0), 0);
   const st = { n: sr.length, bruto: sum('val'), taxa: sum('fee') + sum('jur'), envio: sum('frete'), pack: sum('pack'), custo: sr.reduce((a, r) => a + siteCostOf(r), 0), semValor: sr.filter(r => !r.val).length };
   st.liq = st.bruto - st.taxa - st.envio - st.pack - st.custo;
-  const T = { bruto: ev.bruto + st.bruto, taxa: ev.taxa + st.taxa, envio: st.envio, pack: st.pack, custo: ev.custo + st.custo, evento: ev.evento };
+  const fr = D.fora.filter(r => inR(r.ts)), fo = { n: fr.length, bruto: fr.reduce((a, r) => a + (r.val || 0), 0), custo: fr.reduce((a, r) => a + (r.cost || 0), 0) }; fo.liq = fo.bruto - fo.custo;
+  const T = { bruto: ev.bruto + st.bruto + fo.bruto, taxa: ev.taxa + st.taxa, envio: st.envio, pack: st.pack, custo: ev.custo + st.custo + fo.custo, evento: ev.evento };
   T.liq = T.bruto - T.taxa - T.envio - T.pack - T.custo - T.evento;
-  return { R, ev, st, T };
+  return { R, ev, st, fo, T };
 }
 function financeiro() {
-  const { R, ev, st, T } = finCalc(), pc = (v, b) => b > 0 ? (v / b * 100).toFixed(1).replace('.', ',') + '%' : '—';
+  const { R, ev, st, fo, T } = finCalc(), pc = (v, b) => b > 0 ? (v / b * 100).toFixed(1).replace('.', ',') + '%' : '—';
   const line = (l, v, neg, hint) => '<div class="row"><div class="mid"><div class="t1">' + l + '</div>' + (hint ? '<div class="t2">' + hint + '</div>' : '') + '</div><div class="amt"><strong>' + (neg && v ? '− ' : '') + brl(v) + '</strong></div></div>';
   let h = '<h2 class="tabtitle">Financeiro</h2><div class="pbar" style="margin-top:6px"><div class="chips" role="group" aria-label="Período">' +
     [['mes', 'Este mês'], ['passado', 'Mês passado'], ['ano', 'Este ano'], ['tudo', 'Tudo']].map(p => '<button class="chip" data-act="fp" data-v="' + p[0] + '" aria-pressed="' + ((S.fp || 'mes') === p[0]) + '">' + p[1] + '</button>').join('') + '</div></div>';
-  h += '<div class="kpis big"><div><span class="k">Vendido (eventos + site)</span><span class="kv">' + brl(T.bruto) + '</span></div><div><span class="k">Lucro líquido</span><span class="kv">' + brl(T.liq) + '</span></div></div>';
-  h += '<div class="kpis"><div><span class="k">Margem</span><span class="kv">' + pc(T.liq, T.bruto) + '</span></div><div><span class="k">Vendas + pedidos</span><span class="kv">' + (ev.n + st.n) + '</span></div></div>';
+  h += '<div class="kpis big"><div><span class="k">Vendido (eventos + site + por fora)</span><span class="kv">' + brl(T.bruto) + '</span></div><div><span class="k">Lucro líquido</span><span class="kv">' + brl(T.liq) + '</span></div></div>';
+  h += '<div class="kpis"><div><span class="k">Margem</span><span class="kv">' + pc(T.liq, T.bruto) + '</span></div><div><span class="k">Vendas + pedidos</span><span class="kv">' + (ev.n + st.n + fo.n) + '</span></div></div>';
   h += '<section class="card"><h2>Para onde foi o dinheiro</h2><p class="hint">' + esc(R.t) + ' · do valor vendido, o que foi descontado até sobrar o lucro.</p><div class="list" style="margin-top:0">' +
     line('Vendido', T.bruto, false) + line('Taxas da maquininha, taxas e juros do site', T.taxa, true) + line('Envio pago (site)', T.envio, true) + line('Embalagem (site)', T.pack, true) +
-    line('Custo dos produtos', T.custo, true, 'sempre o custo cadastrado no app') + line('Custo dos eventos', T.evento, true, 'aluguel/porcentagem do evento + custos extras') +
+    line('Custo dos produtos', T.custo, true, 'custo cadastrado no app (e o que você anotou nas vendas por fora)') + line('Custo dos eventos', T.evento, true, 'aluguel/porcentagem do evento + custos extras') +
     '<div class="row"><div class="mid"><div class="t1"><strong>Lucro líquido</strong></div></div><div class="amt"><strong>' + brl(T.liq) + '</strong></div></div></div></section>';
   h += '<section class="card"><h2>Eventos e caixa</h2><div class="list" style="margin-top:0">' + line('Vendido · ' + plural(ev.n, 'venda', 'vendas'), ev.bruto, false) + line('Taxas da maquininha', ev.taxa, true) + line('Custo dos produtos', ev.custo, true) + line('Custo dos eventos', ev.evento, true) +
     '<div class="row"><div class="mid"><div class="t1"><strong>Lucro</strong> · margem ' + pc(ev.liq, ev.bruto) + '</div></div><div class="amt"><strong>' + brl(ev.liq) + '</strong></div></div></div></section>';
   h += '<section class="card"><h2>Site</h2><div class="list" style="margin-top:0">' + line('Vendido · ' + plural(st.n, 'pedido', 'pedidos'), st.bruto, false) + line('Taxas e juros', st.taxa, true) + line('Envio pago', st.envio, true) + line('Embalagem', st.pack, true) + line('Custo dos produtos', st.custo, true) +
     '<div class="row"><div class="mid"><div class="t1"><strong>Lucro</strong> · margem ' + pc(st.liq, st.bruto) + '</div></div><div class="amt"><strong>' + brl(st.liq) + '</strong></div></div></div></section>';
+  if (fo.n) h += '<section class="card"><h2>Vendas por fora</h2><div class="list" style="margin-top:0">' + line('Vendido · ' + plural(fo.n, 'venda', 'vendas'), fo.bruto, false) + line('Custo', fo.custo, true) +
+    '<div class="row"><div class="mid"><div class="t1"><strong>Lucro</strong> · margem ' + pc(fo.liq, fo.bruto) + '</div></div><div class="amt"><strong>' + brl(fo.liq) + '</strong></div></div></div></section>';
   h += '<p class="foot">Despesas gerais (aluguel, internet, anúncios…) não entram aqui: ficam só no app de finanças. Este é o lucro das vendas.' + (st.semValor ? ' ' + plural(st.semValor, 'pedido do site está', 'pedidos do site estão') + ' sem valor lançado e não entram na soma.' : '') + '</p>';
   return h;
 }
@@ -1474,7 +1525,7 @@ function render() {
   S.gate = false;
   const ms = modesOk(); if (ms.length === 1) S.mode = ms[0]; else if (S.mode && ms.indexOf(S.mode) < 0) S.mode = '';
   if (S.mode !== 'pdv') {
-    const body = !S.mode ? homeHtml() : S.mode === 'estoque' ? estoqueGeral() : S.mode === 'fin' ? financeiro() : '<h2 class="tabtitle">Vendas do site</h2>' + vendasSite();
+    const body = !S.mode ? homeHtml() : S.mode === 'estoque' ? estoqueGeral() : S.mode === 'fin' ? financeiro() : S.mode === 'fora' ? vendasFora() : '<h2 class="tabtitle">Vendas do site</h2>' + vendasSite();
     $('app').innerHTML = header() + modeBar() + body; $('nav').innerHTML = ''; $('cartbar').innerHTML = ''; document.body.classList.add('nonav'); schedulePerms(); guardLater(); return;
   }
   document.body.classList.remove('nonav'); S.kind = 'pronto';
@@ -1899,7 +1950,7 @@ function csvReport() {
 }
 
 /* ---------- backup ---------- */
-function payload() { return JSON.stringify({ app: 'meu-pdv', v: 1, exportedAt: new Date().toISOString(), store: D.store, products: D.products, sales: D.sales, moves: D.moves, seq: D.seq, site: D.site, lots: D.lots }); }
+function payload() { return JSON.stringify({ app: 'meu-pdv', v: 1, exportedAt: new Date().toISOString(), store: D.store, products: D.products, sales: D.sales, moves: D.moves, seq: D.seq, site: D.site, lots: D.lots, fora: D.fora }); }
 function parseBackup(text) {
   let o; try { o = JSON.parse(String(text).trim()); } catch (e) { return null; }
   if (!o || typeof o !== 'object' || !Array.isArray(o.products) || !Array.isArray(o.sales)) return null; return o;
@@ -1912,7 +1963,7 @@ function applyBackup(o) { applyData(o); D.moves.forEach(m => { delete m.q; }); S
 function doExport() { download('meu-pdv-' + dayKey(Date.now()) + '.json', payload(), 'application/json'); try { localStorage.setItem('pdv:bk', dayKey(Date.now())); } catch (e) {} render(); toast('Backup gerado. Guarde o arquivo em um lugar seguro.'); }
 
 /* ---------- eventos ---------- */
-const ARM = { lotCancel: () => lotCancel(), delIns: () => { const p = D.products.find(x => x.id === S.sheet.pid); if (p) { D.products = D.products.filter(x => x !== p); save(); closeSheet(); render(); toast('Insumo apagado.'); } }, siteCancel: () => siteCancel(), cancelSale: () => cancelSale(S.sheet.id), delProduct: deleteProduct, delVariant: deleteVariant, dropCount: () => { S.count = {}; closeSheet(); toast('Contagem descartada.'); } };
+const ARM = { lotCancel: () => lotCancel(), delIns: () => { const p = D.products.find(x => x.id === S.sheet.pid); if (p) { D.products = D.products.filter(x => x !== p); save(); closeSheet(); render(); toast('Insumo apagado.'); } }, siteCancel: () => siteCancel(), foraDel: () => foraDel(), cancelSale: () => cancelSale(S.sheet.id), delProduct: deleteProduct, delVariant: deleteVariant, dropCount: () => { S.count = {}; closeSheet(); toast('Contagem descartada.'); } };
 document.addEventListener('click', ev => {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act, ds = t.dataset;
   const need = ACTPERM[a]; if (need && !can(need)) { toast('Você não tem permissão para isso.'); return; }
@@ -1966,6 +2017,10 @@ document.addEventListener('click', ev => {
     case 'delCat': { const c = ds.v, n = D.products.filter(p => norm(p.cat) === norm(c)).length; if (n) { toast('Há ' + plural(n, 'produto', 'produtos') + ' nessa categoria. Mude a categoria deles antes de remover.'); break; } D.store.cats = D.store.cats.filter(x => norm(x) !== norm(c)); save(); render(); toast('Categoria removida.'); break; }
     case 'catf': S.cat = ds.v; S.lim = 60; render(); break;
     case 'sf': S.sf = ds.v; S.lim = 60; render(); break;
+    case 'foraNew': openFora(); break;
+    case 'foraView': openFora(ds.id); break;
+    case 'foraSave': saveFora(); break;
+    case 'foraDel': foraDel(); break;
     case 'fp': S.fp = ds.v; render(); break;
     case 'period': S.period = ds.v; S.lim = 60; render(); break;
     case 'pick': openPick(ds.id); break;
@@ -2116,6 +2171,7 @@ const ACTPERM = {
   buyIns: 'stock', buyInsSave: 'stock', editIns: 'products', insSave: 'products', delIns: 'products', buyLiso: 'stock', buyAdd: 'stock', buyLisoSave: 'stock', lotNew: 'stock', lotMode: 'stock', lotSave: 'stock', lotCancel: 'stock',
   newLiso: 'products',
   print: 'stock', printAdd: 'stock', pinc: 'stock', pdec: 'stock', printSave: 'stock', siteNew: 'stock', siteAdd: 'stock', sinc: 'stock', sdec: 'stock', siteSrc: 'stock', siteSave: 'stock', siteCancel: 'stock',
+  foraNew: 'costs', foraView: 'costs', foraSave: 'costs', foraDel: 'costs',
   evExtras: 'config', exAdd: 'config', exDel: 'config',
   newProduct: 'products', saveNewProduct: 'products', editProduct: 'products', saveProduct: 'products', newVariant: 'products', editVariant: 'products', saveVariant: 'products', batch: 'products', saveBatch: 'products', backProduct: 'products', regSku: 'products', regVar: 'products', skuAddTo: 'products', skuOpenV: 'products', skuForce: 'products', skuIn: 'stock', csvPick: 'products', impApply: 'products', delProduct: 'products', delVariant: 'products',
   adjust: 'stock', adjustFromV: 'stock', amode: 'stock', saveAdjust: 'stock', scanIn: 'stock', scanCount: 'stock', applyCount: 'stock', dropCount: 'stock',
@@ -2276,7 +2332,7 @@ function onRemote(col, list, meta) {
     if (x.u) maxU = Math.max(maxU, x.u);
     if (col === 'stock') ch = remoteStock(id, x) || ch;
     else if (col === 'products') ch = remoteProduct(id, x) || ch;
-    else if (col === 'sales') ch = (x.ch === 'site' ? remoteSite(id, x) : x.ch === 'lot' ? remoteLot(id, x) : x.ch ? false : remoteSale(id, x)) || ch;
+    else if (col === 'sales') ch = (x.ch === 'site' ? remoteSite(id, x) : x.ch === 'lot' ? remoteLot(id, x) : x.ch === 'fora' ? remoteFora(id, x) : x.ch ? false : remoteSale(id, x)) || ch;
     else if (col === 'moves') ch = remoteMove(id, x) || ch;
     else if (col === 'meta' && id === 'store') ch = remoteStore(x) || ch;
   });
@@ -2324,7 +2380,8 @@ function cloudPush() {
   const cP = can('products'), cS = can('sell') || can('cancel'), cC = can('config'), cT = can('sell') || can('stock') || can('products') || can('cancel');
   if (cP) D.products.forEach(p => { const d = prodDoc(p), sg = sigOf(d); if (CL.sig.p[p.id] !== sg) { ops.push({ path: base + '/products/' + p.id, data: Object.assign({}, d, { u: T }) }); CL.sig.p[p.id] = sg; } });
   if (cP) Object.keys(CL.sig.p).forEach(id => { if (!pids.has(id) && CL.sig.p[id] !== DELSIG) { ops.push({ path: base + '/products/' + id, data: { id, del: true, u: T } }); CL.sig.p[id] = DELSIG; } });
-  const sids = new Set(D.sales.map(s => s.id).concat(D.site.map(r => r.id), D.lots.map(r => r.id))), sops = [];
+  const sids = new Set(D.sales.map(s => s.id).concat(D.site.map(r => r.id), D.lots.map(r => r.id), D.fora.map(r => r.id))), sops = [];
+  if (can('costs')) D.fora.forEach(r => { const d = clone(r), sg = sigOf(d); if (CL.sig.s[r.id] !== sg) { sops.push({ path: base + '/sales/' + r.id, data: Object.assign({}, d, { u: T }) }); CL.sig.s[r.id] = sg; } });
   if (can('stock')) D.site.concat(D.lots).forEach(r => { const d = clone(r), sg = sigOf(d); if (CL.sig.s[r.id] !== sg) { sops.push({ path: base + '/sales/' + r.id, data: Object.assign({}, d, { u: T }) }); CL.sig.s[r.id] = sg; } });
   if (cS) D.sales.forEach(s => { const d = clone(s), sg = sigOf(d); if (CL.sig.s[s.id] !== sg) { ops.push({ path: base + '/sales/' + s.id, data: Object.assign({}, d, { u: T }) }); CL.sig.s[s.id] = sg; } });
   if (cS) Object.keys(CL.sig.s).forEach(id => { if (!sids.has(id) && CL.sig.s[id] !== DELSIG) { ops.push({ path: base + '/sales/' + id, data: { id, del: true, u: T } }); CL.sig.s[id] = DELSIG; } });
